@@ -1,38 +1,25 @@
 import ServiceManagement
-import SwiftUI
+import AppKit
 
-@MainActor @Observable final class Now { var room: Room? = Room.all[0] }
-
-/// Keeps the menu bar name, the desktop panel and the Mission Control key in step with the desktop you are on.
+/// Shows the desktop's name in the menu bar, hangs its wallpaper and listens for the Mission Control key.
 @MainActor final class Host: NSObject, NSApplicationDelegate, NSMenuDelegate {
-    private let now = Now(), tap = SoloTap()
-    private var item: NSStatusItem!, panel: NSPanel!
+    private let tap = SoloTap()
+    private var item: NSStatusItem!, room: Room?
 
     func applicationDidFinishLaunching(_ n: Notification) {
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         let menu = NSMenu(); menu.delegate = self; item.menu = menu
 
-        panel = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) + 1)     // above the wallpaper, below icons and windows
-        panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenNone]
-        panel.isOpaque = false; panel.backgroundColor = .clear; panel.hasShadow = false
-        panel.ignoresMouseEvents = true; panel.hidesOnDeactivate = false; panel.isReleasedWhenClosed = false
-        panel.contentView = NSHostingView(rootView: Wall().environment(now))
-        place(); panel.orderFrontRegardless(); moved()
-
-        let ws = NSWorkspace.shared.notificationCenter, nc = NotificationCenter.default
-        ws.addObserver(self, selector: #selector(moved), name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
-        nc.addObserver(self, selector: #selector(place), name: NSApplication.didChangeScreenParametersNotification, object: nil)
+        moved()
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(moved), name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
         if UserDefaults.standard.object(forKey: "started") == nil {
             UserDefaults.standard.set(true, forKey: "started"); try? SMAppService.mainApp.register()
         }
         tap.start()
     }
 
-    @objc private func place() { if let f = NSScreen.screens.first?.visibleFrame { panel.setFrame(f, display: true) } }
     @objc private func moved() {
-        let room = Spaces.current().flatMap { n in Room.all.first { $0.id == n } }
-        withAnimation(.smooth(duration: 0.25)) { now.room = room }
+        room = Spaces.current().flatMap { n in Room.all.first { $0.id == n } }
         item.button?.title = room.map { "\($0.id)  \($0.name)" } ?? Spaces.current().map { "Desktop \($0)" } ?? "Full screen"
         if let room { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [self] in dress(room) } }
     }
@@ -51,7 +38,7 @@ import SwiftUI
         menu.removeAllItems()
         for r in Room.all {
             let m = NSMenuItem(title: r.name, action: #selector(go), keyEquivalent: "\(r.id)")
-            m.keyEquivalentModifierMask = .option; m.tag = r.id; m.target = self; m.state = r.id == now.room?.id ? .on : .off; menu.addItem(m)
+            m.keyEquivalentModifierMask = .option; m.tag = r.id; m.target = self; m.state = r.id == room?.id ? .on : .off; menu.addItem(m)
         }
         menu.addItem(.separator())
         func add(_ title: String, _ on: Bool?, _ action: Selector) { let m = NSMenuItem(title: title, action: action, keyEquivalent: ""); m.target = self; if let on { m.state = on ? .on : .off }; menu.addItem(m) }

@@ -4,9 +4,9 @@ set -e
 cd "${0:a:h}"
 xcrun swift build -c release
 A=Rooms.app
-mkdir -p $A/Contents/MacOS ~/Pictures/Desktops
+[[ -d ~/Pictures/Desktops/Named ]] || xcrun swift tools/name-wallpapers.swift
+mkdir -p $A/Contents/MacOS
 cp "$(xcrun swift build -c release --show-bin-path)/Rooms" $A/Contents/MacOS/Rooms
-cp -n wallpapers/*.png ~/Pictures/Desktops/ 2>/dev/null || true
 cat > $A/Contents/Info.plist <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
