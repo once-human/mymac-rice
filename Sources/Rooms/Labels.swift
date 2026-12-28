@@ -4,10 +4,11 @@ import AppKit
 ///
 /// macOS can't rename desktops, so this covers each word and writes the name there. The window sits in a space of
 /// its own (see Above.swift), so macOS doesn't freeze it or slide it away while you switch desktops. The cover is
-/// filled in live from the pixels on either side of the word, and the names follow the thumbnails frame by frame.
+/// filled in live from the bar on either side of the word, so its colour changes with the bar. The names never move:
+/// they step aside while the bar or its thumbnails slide, and fade in once those have stopped.
 @MainActor final class Labels: NSObject {
     private var idle: Timer?, link: CADisplayLink?, manager: AXUIElement?, managerID: pid_t = 0
-    private var openedAt = 0.0, closedAt: Double?, frameCount = 0, bar: Bar?, rows: [Row] = [], tilesSeen = false
+    private var changedAt = 0.0, frameCount = 0, bar: Bar?, rows: [Row] = [], wasLarge = false
     private struct Bar { var height: Double, spots: [(number: Int, x: Double, y: Double, size: CGSize)] }
 
     // Apple's lettering: SF 12 point, drawn 8/7 larger in the slim bar.
@@ -21,7 +22,7 @@ import AppKit
         let v = NSView(); v.wantsLayer = true; p.contentView = v
         // AppKit resets the flip on a view's own layer, so everything sits in a flipped layer inside it.
         root.isGeometryFlipped = true; v.layer!.addSublayer(root)
-        if let t = InpaintLayer.makeLiveSamplingTrigger() { root.addSublayer(t) }
+        if let t = InpaintLayer.makeLiveSamplingTrigger() { v.layer!.addSublayer(t) }   // must stay visible, or the covers only show up in screenshots
         return p
     }()
 
@@ -39,7 +40,7 @@ import AppKit
     /// One very cheap question, about 60 times a second: is Mission Control open?
     private func wait() {
         guard link == nil, isShowing(), let screen = NSScreen.screens.first else { return }
-        openedAt = CACurrentMediaTime(); closedAt = nil; frameCount = 0; tilesSeen = false; bar = nil
+        changedAt = CACurrentMediaTime(); frameCount = 0; wasLarge = false; bar = nil
         link = screen.displayLink(target: self, selector: #selector(tick)); link!.add(to: .main, forMode: .common)
         tick()
     }
@@ -55,6 +56,10 @@ import AppKit
     }
     private func finish() {
         link?.invalidate(); link = nil
+        hide()
+    }
+    private func hide() {
+        guard !root.isHidden else { return }
         CATransaction.begin(); CATransaction.setDisableActions(true); root.isHidden = true; CATransaction.commit()
     }
     @objc private func place() {
@@ -67,43 +72,34 @@ import AppKit
     // MARK: Every frame
 
     @objc private func tick() {
-        let now = CACurrentMediaTime()
-        guard NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua else { finish(); return }
-        if !isShowing() {      // closing: the slim bar takes about a tenth of a second to slide away
-            let since = now - (closedAt ?? now); if closedAt == nil { closedAt = now }
-            guard let bar, !tilesSeen, since < 0.11 else { finish(); return }
-            draw(bar, tiles: [], slide: -10 - 360 * since); return
-        }
-        closedAt = nil
-        let tiles = thumbnails()
+        guard isShowing(), NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua else { finish(); return }
+        let now = CACurrentMediaTime(), tiles = thumbnails(), large = !tiles.isEmpty
         // The bar's plan only changes now and then, so it is read less often than the thumbnails.
-        if bar == nil || frameCount % 4 == 0 || tiles.isEmpty == tilesSeen { bar = readBar() ?? bar }
-        frameCount += 1; tilesSeen = !tiles.isEmpty
-        guard let bar, !bar.spots.isEmpty else { return }
-        if root.isHidden { openedAt = now }
-        draw(bar, tiles: tiles, slide: -9.5 * exp(-(now - openedAt) / 0.055))
+        if bar == nil || frameCount % 6 == 0 || large != wasLarge { bar = readBar() ?? bar }
+        frameCount += 1
+        if large != wasLarge { wasLarge = large; changedAt = now }
+        guard let bar, !bar.spots.isEmpty, (bar.height > 60) == large else { hide(); return }
+        if large {
+            // A thumbnail changes size while you drag a window onto it. Leave the names alone then.
+            guard tiles.count == bar.spots.count else { return }
+            let still = zip(tiles, bar.spots).allSatisfy { abs($0.midX - $1.x) < 1.2 && abs($0.maxY - $1.y - $1.size.height / 2) < 1.2 }
+            guard still else { hide(); return }
+        } else if now - changedAt < 0.14 { hide(); return }      // the slim bar is still sliding
+        draw(bar, large: large)
     }
 
-    private func draw(_ bar: Bar, tiles: [CGRect], slide: Double) {
-        guard let screen = NSScreen.screens.first else { return }
-
-        CATransaction.begin(); CATransaction.setDisableActions(true); root.isHidden = false
-        if rows.count < bar.spots.count { for _ in rows.count..<bar.spots.count { let r = Row(); rows.append(r); root.addSublayer(r) } }
-        let here = Spaces.current() ?? 0
-        let picture = Backing.picture(room: here, large: tilesSeen, screen: screen)
+    private func draw(_ bar: Bar, large: Bool) {
+        let appearing = root.isHidden
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        while rows.count < bar.spots.count { let r = Row(); rows.append(r); root.addSublayer(r) }
         for (i, row) in rows.enumerated() {
             guard i < bar.spots.count, let name = Room.all.first(where: { $0.id == bar.spots[i].number })?.name else { row.isHidden = true; continue }
             let spot = bar.spots[i]
-            if tiles.count == bar.spots.count {
-                // The slide eases out, so the next frame's place follows from where the thumbnail is and where it will stop.
-                let tile = tiles[i], left = exp(-0.026 / 0.074), stopX = spot.x, stopY = spot.y + spot.size.height / 2
-                let x = stopX + (tile.midX - stopX) * left, y = stopY + (tile.maxY - stopY) * left
-                row.show(name, x: x, baseline: y - 7.1, grown: 1, above: 10.2, below: 4.5, picture: picture)
-            } else if tiles.isEmpty && bar.height < 60 {
-                // The bar slides down as Mission Control opens and up as it closes.
-                row.show(name, x: spot.x - 0.25, baseline: bar.height - 14 + slide, grown: Self.grown, above: 12.5 + min(6, -slide), below: 5 + min(6, -slide * 0.6), picture: picture)
-            }
+            if large { row.show(name, x: spot.x, baseline: spot.y + spot.size.height / 2 - 7.1, grown: 1, above: 10.2, below: 4.5) }
+            else { row.show(name, x: spot.x - 0.25, baseline: bar.height - 14, grown: Self.grown, above: 12.5, below: 5) }
+            if appearing { row.fadeIn() }
         }
+        root.isHidden = false
         CATransaction.commit()
     }
 
@@ -136,22 +132,25 @@ import AppKit
     private func frame(_ e: AXUIElement) -> CGRect { var r = CGRect.zero; if let v = get(e, "AXFrame") { AXValueGetValue(v as! AXValue, .cgRect, &r) }; return r }
 }
 
-/// One label: a saved picture of the bar, the live fill over it, and the name on top.
+/// One label: the live fill that covers Apple's word, and the name on top.
 private final class Row: CALayer {
-    private let still = CALayer(), fill = InpaintLayer(), word = CALayer()
+    private let fill = InpaintLayer(), word = CALayer()
     private var drawn = ""
-    override init() { super.init(); [still, fill, word].forEach { addSublayer($0) } }
+    override init() { super.init(); [fill, word].forEach { addSublayer($0) } }
     override init(layer: Any) { super.init(layer: layer) }
     required init?(coder: NSCoder) { nil }
 
-    func show(_ name: String, x: Double, baseline: Double, grown: Double, above: Double, below: Double, picture: CGImage?) {
+    /// Only the lettering fades. The cover is there at once, in the bar's own colour.
+    func fadeIn() {
+        let a = CABasicAnimation(keyPath: "opacity"); a.fromValue = 0; a.toValue = 1; a.duration = 0.16
+        a.timingFunction = CAMediaTimingFunction(name: .easeOut); word.add(a, forKey: "fade")
+    }
+
+    func show(_ name: String, x: Double, baseline: Double, grown: Double, above: Double, below: Double) {
         isHidden = false
         let half = grown > 1 ? 37.0 : 33.0
         let cover = CGRect(x: ((x - half) * 2).rounded() / 2, y: ((baseline - above) * 2).rounded() / 2, width: half * 2, height: above + below)
-        // Saved pictures start 400 points from the left and are 880 wide.
-        still.isHidden = picture == nil; still.contents = picture; still.frame = cover
-        still.contentsRect = CGRect(x: (cover.minX - 400) / 880, y: 0.2, width: cover.width / 880, height: 0.7)
-        fill.frame = cover
+        if fill.frame != cover { fill.frame = cover }
         if drawn != "\(name) \(grown)" {
             drawn = "\(name) \(grown)"
             let line = CTLineCreateWithAttributedString(NSAttributedString(string: name, attributes: [.font: NSFont.systemFont(ofSize: 12), .foregroundColor: NSColor.white]))
@@ -162,22 +161,5 @@ private final class Row: CALayer {
             word.contents = g.makeImage(); word.contentsScale = 2; word.bounds = CGRect(origin: .zero, size: size)
         }
         word.position = CGPoint(x: ((x - word.bounds.width / 2) * 2).rounded() / 2 + word.bounds.width / 2, y: ((baseline + 6) * 2).rounded() / 2 - 10)
-    }
-}
-
-/// Saved pictures of the bar without its words, used under the live fill. They only fit each room's own wallpaper.
-@MainActor private enum Backing {
-    private static var saved: [String: CGImage] = [:], checked = (room: 0, at: 0.0, fits: false)
-    static func picture(room: Int, large: Bool, screen: NSScreen) -> CGImage? {
-        let now = CACurrentMediaTime()
-        if checked.room != room || now - checked.at > 2 {
-            let mine = Room.all.first { $0.id == room }.map { URL(filePath: $0.wallpaper).deletingPathExtension().lastPathComponent }
-            let shown = NSWorkspace.shared.desktopImageURL(for: screen)?.deletingPathExtension().lastPathComponent
-            checked = (room, now, mine != nil && mine == shown && screen.frame.size == CGSize(width: 1680, height: 1050))
-        }
-        guard checked.fits else { return nil }
-        let name = "\(room)-\(large ? "large" : "small")"
-        if saved[name] == nil, let u = Bundle.main.url(forResource: name, withExtension: "png", subdirectory: "bar") { saved[name] = NSImage(contentsOf: u)?.cgImage(forProposedRect: nil, context: nil, hints: nil) }
-        return saved[name]
     }
 }
