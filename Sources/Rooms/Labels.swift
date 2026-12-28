@@ -7,7 +7,7 @@ import AppKit
 /// filled in live from the pixels on either side of the word, and the names follow the thumbnails frame by frame.
 @MainActor final class Labels: NSObject {
     private var idle: Timer?, link: CADisplayLink?, manager: AXUIElement?, managerID: pid_t = 0
-    private var openedAt = 0.0, frameCount = 0, bar: Bar?, rows: [Row] = [], tilesSeen = false
+    private var openedAt = 0.0, closedAt: Double?, frameCount = 0, bar: Bar?, rows: [Row] = [], tilesSeen = false
     private struct Bar { var height: Double, spots: [(number: Int, x: Double, y: Double, size: CGSize)] }
 
     // Apple's lettering: SF 12 point, drawn 8/7 larger in the slim bar.
@@ -27,6 +27,9 @@ import AppKit
 
     func start() {
         guard AXIsProcessTrusted(), idle == nil else { return }
+        // The window is always there, empty and click-through. One that appeared mid-animation would be animated too.
+        root.isHidden = true; place()
+        NotificationCenter.default.addObserver(self, selector: #selector(place), name: NSApplication.didChangeScreenParametersNotification, object: nil)
         let t = Timer(timeInterval: 0.016, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.wait() } }
         t.tolerance = 0.002; RunLoop.main.add(t, forMode: .common); idle = t
     }
@@ -36,7 +39,7 @@ import AppKit
     /// One very cheap question, about 60 times a second: is Mission Control open?
     private func wait() {
         guard link == nil, isShowing(), let screen = NSScreen.screens.first else { return }
-        openedAt = CACurrentMediaTime(); frameCount = 0; tilesSeen = false; bar = nil
+        openedAt = CACurrentMediaTime(); closedAt = nil; frameCount = 0; tilesSeen = false; bar = nil
         link = screen.displayLink(target: self, selector: #selector(tick)); link!.add(to: .main, forMode: .common)
         tick()
     }
@@ -50,20 +53,41 @@ import AppKit
         if e != .success && kill(managerID, 0) != 0 { self.manager = nil }
         return e == .success && n > 0
     }
-    private func finish() { link?.invalidate(); link = nil; panel.orderOut(nil) }
+    private func finish() {
+        link?.invalidate(); link = nil
+        CATransaction.begin(); CATransaction.setDisableActions(true); root.isHidden = true; CATransaction.commit()
+    }
+    @objc private func place() {
+        guard let screen = NSScreen.screens.first else { return }
+        panel.setFrame(CGRect(x: screen.frame.minX, y: screen.frame.maxY - Self.height, width: screen.frame.width, height: Self.height), display: true)
+        root.frame = CGRect(x: 0, y: 0, width: screen.frame.width, height: Self.height)
+        panel.orderFrontRegardless(); Above.lift(panel)
+    }
 
     // MARK: Every frame
 
     @objc private func tick() {
         let now = CACurrentMediaTime()
-        guard isShowing(), NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua else { finish(); return }
+        guard NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua else { finish(); return }
+        if !isShowing() {      // closing: the slim bar takes about a tenth of a second to slide away
+            let since = now - (closedAt ?? now); if closedAt == nil { closedAt = now }
+            guard let bar, !tilesSeen, since < 0.11 else { finish(); return }
+            draw(bar, tiles: [], slide: -10 - 360 * since); return
+        }
+        closedAt = nil
         let tiles = thumbnails()
         // The bar's plan only changes now and then, so it is read less often than the thumbnails.
         if bar == nil || frameCount % 4 == 0 || tiles.isEmpty == tilesSeen { bar = readBar() ?? bar }
         frameCount += 1; tilesSeen = !tiles.isEmpty
-        guard let bar, let screen = NSScreen.screens.first, !bar.spots.isEmpty else { return }
+        guard let bar, !bar.spots.isEmpty else { return }
+        if root.isHidden { openedAt = now }
+        draw(bar, tiles: tiles, slide: -9.5 * exp(-(now - openedAt) / 0.055))
+    }
 
-        CATransaction.begin(); CATransaction.setDisableActions(true)
+    private func draw(_ bar: Bar, tiles: [CGRect], slide: Double) {
+        guard let screen = NSScreen.screens.first else { return }
+
+        CATransaction.begin(); CATransaction.setDisableActions(true); root.isHidden = false
         if rows.count < bar.spots.count { for _ in rows.count..<bar.spots.count { let r = Row(); rows.append(r); root.addSublayer(r) } }
         let here = Spaces.current() ?? 0
         let picture = Backing.picture(room: here, large: tilesSeen, screen: screen)
@@ -76,18 +100,11 @@ import AppKit
                 let x = stopX + (tile.midX - stopX) * left, y = stopY + (tile.maxY - stopY) * left
                 row.show(name, x: x, baseline: y - 7.1, grown: 1, above: 10.2, below: 4.5, picture: picture)
             } else if tiles.isEmpty && bar.height < 60 {
-                // The bar slides down as Mission Control opens.
-                let t = panel.isVisible ? now - openedAt : 0, slide = -9.5 * exp(-t / 0.055)
-                row.show(name, x: spot.x - 0.25, baseline: bar.height - 14 + slide, grown: Self.grown, above: 13 - slide * 0.8, below: 6 - slide * 0.5, picture: picture)
+                // The bar slides down as Mission Control opens and up as it closes.
+                row.show(name, x: spot.x - 0.25, baseline: bar.height - 14 + slide, grown: Self.grown, above: 12.5 + min(6, -slide), below: 5 + min(6, -slide * 0.6), picture: picture)
             }
         }
         CATransaction.commit()
-        if !panel.isVisible {
-            openedAt = CACurrentMediaTime()
-            root.frame = CGRect(x: 0, y: 0, width: screen.frame.width, height: Self.height)
-            panel.setFrame(CGRect(x: screen.frame.minX, y: screen.frame.maxY - Self.height, width: screen.frame.width, height: Self.height), display: true)
-            panel.orderFrontRegardless(); Above.lift(panel)
-        }
     }
 
     // MARK: Reading Mission Control

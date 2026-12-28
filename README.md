@@ -8,7 +8,7 @@ The names are part of the wallpapers, so they move with the desktop. Home keeps 
 
 ## Names in Mission Control
 
-macOS can't rename desktops, so Rooms covers the words "Desktop 1" to "Desktop 5" and writes your names there. It fills in the background live and follows the thumbnails as they move. Apple's labels can show for a few frames as Mission Control opens. This works in Dark Mode and needs the Accessibility permission. It relies on private parts of macOS 27, so an update could break it.
+macOS can't rename desktops, so Rooms covers the words "Desktop 1" to "Desktop 5" and writes your names there. It fills in the background live and follows the thumbnails as they move. Apple's labels can show for a few frames as Mission Control opens or closes. This works in Dark Mode and needs the Accessibility permission. It relies on private parts of macOS 27, so an update could break it.
 
 ## Change it
 
