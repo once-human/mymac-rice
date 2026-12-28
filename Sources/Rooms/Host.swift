@@ -3,7 +3,7 @@ import AppKit
 
 /// Shows the desktop's name in the menu bar, hangs its wallpaper and listens for the Mission Control key.
 @MainActor final class Host: NSObject, NSApplicationDelegate, NSMenuDelegate {
-    private let tap = SoloTap()
+    private let tap = SoloTap(), labels = Labels()
     private var item: NSStatusItem!, room: Room?
 
     func applicationDidFinishLaunching(_ n: Notification) {
@@ -15,7 +15,7 @@ import AppKit
         if UserDefaults.standard.object(forKey: "started") == nil {
             UserDefaults.standard.set(true, forKey: "started"); try? SMAppService.mainApp.register()
         }
-        tap.start()
+        tap.start { [labels] in labels.start() }
     }
 
     @objc private func moved() {
@@ -69,12 +69,12 @@ import AppKit
     var option = UserDefaults.standard.object(forKey: "option") as? Bool ?? true { didSet { UserDefaults.standard.set(option, forKey: "option") } }
     private var monitor: Any?, down: (key: UInt16, at: TimeInterval)?
 
-    func start() {
+    func start(whenAllowed: @escaping @MainActor () -> Void) {
         if !AXIsProcessTrusted() {
             if UserDefaults.standard.object(forKey: "asked") == nil { UserDefaults.standard.set(true, forKey: "asked"); ask() }
             Timer.scheduledTimer(withTimeInterval: 4, repeats: true) { [weak self] t in
-                if AXIsProcessTrusted() { t.invalidate(); MainActor.assumeIsolated { self?.listen() } } }
-        } else { listen() }
+                if AXIsProcessTrusted() { t.invalidate(); MainActor.assumeIsolated { self?.listen(); whenAllowed() } } }
+        } else { listen(); whenAllowed() }
     }
     func ask() { _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary) }
 
