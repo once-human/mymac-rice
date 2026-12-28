@@ -1,7 +1,7 @@
 import ServiceManagement
 import SwiftUI
 
-@MainActor @Observable final class Now { var room: Room? = Room.all[0]; var visible = true }
+@MainActor @Observable final class Now { var room: Room? = Room.all[0] }
 
 /// Keeps the menu bar name, the desktop panel and the Mission Control key in step with the desktop you are on.
 @MainActor final class Host: NSObject, NSApplicationDelegate, NSMenuDelegate {
@@ -23,7 +23,6 @@ import SwiftUI
         let ws = NSWorkspace.shared.notificationCenter, nc = NotificationCenter.default
         ws.addObserver(self, selector: #selector(moved), name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
         nc.addObserver(self, selector: #selector(place), name: NSApplication.didChangeScreenParametersNotification, object: nil)
-        nc.addObserver(self, selector: #selector(covered), name: NSWindow.didChangeOcclusionStateNotification, object: panel)
         if UserDefaults.standard.object(forKey: "started") == nil {
             UserDefaults.standard.set(true, forKey: "started"); try? SMAppService.mainApp.register()
         }
@@ -31,7 +30,6 @@ import SwiftUI
     }
 
     @objc private func place() { if let f = NSScreen.screens.first?.visibleFrame { panel.setFrame(f, display: true) } }
-    @objc private func covered() { now.visible = panel.occlusionState.contains(.visible) }   // hidden widgets do no work
     @objc private func moved() {
         let room = Spaces.current().flatMap { n in Room.all.first { $0.id == n } }
         withAnimation(.smooth(duration: 0.25)) { now.room = room }

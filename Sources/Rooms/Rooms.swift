@@ -1,22 +1,16 @@
 import SwiftUI
 
-/// Edit this list to rename a desktop, recolour it or change what it shows. Then run ./build.sh.
+/// Edit this list to rename a desktop or change its wallpaper. Then run ./build.sh.
 struct Room: Identifiable {
-    enum Widget { case calendar, network, projects, servers, system, palette }
-    let id: Int, name: String, tint: Color, wallpaper: String, widgets: [Widget]
+    let id: Int, name: String, wallpaper: String
 
     static let all = [
-        Room(id: 1, name: "Home", tint: Color(0x8FD0A4), wallpaper: "/System/Library/Desktop Pictures/Motion Green.madesktop", widgets: [.calendar]),
-        Room(id: 2, name: "Browse", tint: Color(0x86B4E6), wallpaper: "Browse.png", widgets: [.network]),
-        Room(id: 3, name: "Claude", tint: Color(0xE8936F), wallpaper: "Claude.png", widgets: [.projects]),
-        Room(id: 4, name: "Build", tint: Color(0x7CC7B5), wallpaper: "Build.png", widgets: [.system, .servers]),
-        Room(id: 5, name: "Studio", tint: Color(0xCB93C6), wallpaper: "Studio.png", widgets: [.palette]),
+        Room(id: 1, name: "Home", wallpaper: "/System/Library/Desktop Pictures/Motion Green.madesktop"),
+        Room(id: 2, name: "Browse", wallpaper: "Browse.png"),
+        Room(id: 3, name: "Claude", wallpaper: "Claude.png"),
+        Room(id: 4, name: "Build", wallpaper: "Build.png"),
+        Room(id: 5, name: "Studio", wallpaper: "Studio.png"),
     ]
-}
-
-extension Color {
-    init(_ h: UInt32) { self.init(.sRGB, red: Double(h >> 16 & 255) / 255, green: Double(h >> 8 & 255) / 255, blue: Double(h & 255) / 255) }
-    static let ivory = Color(0xF5F1E8)
 }
 
 @main struct RoomsApp {
