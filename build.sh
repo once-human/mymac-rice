@@ -2,10 +2,12 @@
 # Builds Rooms.app, installs it in ~/Applications and opens it.
 set -e
 cd "${0:a:h}"
-xcrun swift build -c release
+FW=(-Xlinker -F/System/Library/PrivateFrameworks -Xlinker -framework -Xlinker SkyLight)
+xcrun swift build -c release $FW
 A=Rooms.app
 [[ -d ~/Pictures/Desktops/Named ]] || xcrun swift tools/name-wallpapers.swift
-mkdir -p $A/Contents/MacOS
+mkdir -p $A/Contents/MacOS $A/Contents/Resources
+cp -R bar $A/Contents/Resources/
 cp "$(xcrun swift build -c release --show-bin-path)/Rooms" $A/Contents/MacOS/Rooms
 cat > $A/Contents/Info.plist <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
