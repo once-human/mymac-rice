@@ -4,7 +4,7 @@ Gives each macOS desktop a name and a wallpaper: Home, Browse, Claude, Build and
 
 The current name is in the menu bar. Tap **Globe** or **Option** on its own to open Mission Control. This needs permission in **System Settings > Privacy & Security > Accessibility**. Rooms notices only that a key was pressed, never which one.
 
-The names are part of the wallpapers, so they move with the desktop.
+The names are part of the wallpapers, so they move with the desktop. Home keeps its plain picture.
 
 ## Change it
 
