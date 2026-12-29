@@ -2,6 +2,9 @@
 #include <ApplicationServices/ApplicationServices.h>
 #include <stdbool.h>
 
+/// Marks swipes made here, so they are not mistaken for the trackpad's.
+enum { DOCK_SWIPE_OURS = 0x52494345 };
+
 /// axis: 1 sideways, 2 up and down. phase: 1 began, 2 changed, 4 ended, 8 cancelled. progress: 1 is one whole desktop.
 bool dock_swipe(int axis, int phase, double progress, double velocity);
 

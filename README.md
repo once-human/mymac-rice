@@ -43,6 +43,10 @@ defaults write -g com.apple.springing.delay -float 0.28            # folders ope
 defaults write -g NSInitialToolTipDelay -int 550                   # help tags
 ```
 
+## Dragging the menu bar
+
+Press on empty space in the menu bar and drag, as in GNOME: left for the next desktop, right for the previous one. The desktops follow the pointer. Menus and icons work as usual. Turn it off with **Drag the Menu Bar to Switch Desktops** in the menu.
+
 ## Freezing idle apps
 
 Rice freezes any app you haven't used for 20 minutes. When macOS says memory is tight that becomes 10, and 5 when it is critical. A frozen app stays open as you left it but does nothing, so its memory can move to the SSD and stay there. Click it and it wakes.

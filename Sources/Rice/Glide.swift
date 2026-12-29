@@ -74,7 +74,7 @@ final class Swipes: @unchecked Sendable {
         func f(_ n: UInt32) -> CGEventField { CGEventField(rawValue: n)! }
         let axis = e.getIntegerValueField(f(123))     // 1 is sideways, 2 is up and down
         // A Dock swipe that has just ended
-        guard on, e.getIntegerValueField(f(110)) == 23, axis == 1 || axis == 2, e.getIntegerValueField(f(132)) == 4 else { return nil }
+        guard on, e.getIntegerValueField(.eventSourceUserData) != Int64(DOCK_SWIPE_OURS), e.getIntegerValueField(f(110)) == 23, axis == 1 || axis == 2, e.getIntegerValueField(f(132)) == 4 else { return nil }
         let written = e.getDoubleValueField(f(axis == 2 ? 130 : 129)), progress = e.getDoubleValueField(f(124)), speed = dock_swipe_speed(e)
         // Flicking back means you changed your mind.
         guard abs(speed) > 0.05, written * progress > 0 else { if axis == 1 { Spaces.forget() }; return nil }

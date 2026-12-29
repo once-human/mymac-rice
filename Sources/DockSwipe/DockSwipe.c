@@ -202,6 +202,7 @@ bool dock_swipe(int axis, int phase, double progress, double velocity) {
     if (ev && companion) {
         CGEventSetIntegerValueField(ev, kCGSEventTypeField, kCGSEventDockControl);
         CGEventSetIntegerValueField(ev, kCGEventGestureHIDType, kIOHIDEventTypeDockSwipe);
+        CGEventSetIntegerValueField(ev, kCGEventSourceUserData, DOCK_SWIPE_OURS);
         CGEventSetIntegerValueField(ev, kCGEventGesturePhase, phase);
         CGEventSetIntegerValueField(ev, kCGEventGesturePhaseAlias, phase);
         CGEventSetIntegerValueField(ev, kCGEventGestureSwipeMotion, axis);

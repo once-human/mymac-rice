@@ -3,7 +3,7 @@ import AppKit
 
 /// Shows the desktop's name in the menu bar, hangs its wallpaper and listens for the Mission Control key.
 @MainActor final class Host: NSObject, NSApplicationDelegate, NSMenuDelegate {
-    private let tap = SoloTap(), labels = Labels(), keys = Keys(), saver = Saver(), serverMenu = ServerMenu(), closer = Closer()
+    private let tap = SoloTap(), labels = Labels(), keys = Keys(), saver = Saver(), serverMenu = ServerMenu(), closer = Closer(), bar = BarSwipe()
     private var item: NSStatusItem!, room: Room?
 
     func applicationDidFinishLaunching(_ n: Notification) {
@@ -18,7 +18,7 @@ import AppKit
         if first || (UserDefaults.standard.string(forKey: "home") != home && UserDefaults.standard.object(forKey: "noLogin") == nil) { try? SMAppService.mainApp.register() }
         UserDefaults.standard.set(true, forKey: "started"); UserDefaults.standard.set(home, forKey: "home")
         keys.pins.changed = { [weak self] in self?.moved() }
-        tap.start { [labels, keys] in labels.start(); keys.start(); Swipes.shared.start() }
+        tap.start { [labels, keys, bar] in labels.start(); keys.start(); Swipes.shared.start(); bar.start() }
         Glide.far = { [weak self] in self?.press($0) }
         tap.toggle = { [labels] in
             func apple() { NSWorkspace.shared.openApplication(at: URL(filePath: "/System/Applications/Mission Control.app"), configuration: .init()) }
@@ -31,6 +31,7 @@ import AppKit
         keys.missionControl = { [labels] in labels.isShowing() }
         closer.windows = { [labels] in labels.windows() }
         closer.wake = { [saver] in saver.wake($0) }
+        bar.missionControl = { [labels] in labels.isShowing() }
         keys.quit = { [closer] in closer.close(at: $0) }
         saver.pinned = { [keys] in keys.pins.apps }
         saver.start(); serverMenu.start()
@@ -64,6 +65,7 @@ import AppKit
         if !AXIsProcessTrusted() { add("Allow the Mission Control Key…", nil, #selector(allow)) }
         add("Tap Globe for Mission Control", tap.globe, #selector(toggleGlobe))
         add("Fast Desktop Switching", Glide.on, #selector(toggleGlide))
+        add("Drag the Menu Bar to Switch Desktops", bar.on, #selector(toggleBar))
         add("Freeze Idle Apps", saver.on, #selector(toggleSaver))
         for (pid, f) in saver.frozen { let m = NSMenuItem(title: "Wake \(f.name)", action: #selector(wake), keyEquivalent: ""); m.tag = Int(pid); m.target = self; m.indentationLevel = 1; menu.addItem(m) }
         add("Middle Click Closes in Mission Control", closer.on, #selector(toggleCloser))
@@ -88,12 +90,16 @@ import AppKit
     @objc private func allow() { tap.ask() }
     @objc private func toggleGlobe() { tap.globe.toggle() }
     @objc private func toggleGlide() { Glide.on.toggle() }
+    @objc private func toggleBar() { bar.on.toggle() }
     @objc private func toggleSaver() { saver.on.toggle() }
     @objc private func wake(_ m: NSMenuItem) { saver.wake(pid_t(m.tag)) }
     @objc private func toggleCloser() { closer.on.toggle() }
     @objc private func toggleKeys() { keys.on.toggle() }
     @objc private func unpin() { keys.pins.clear() }
-    @objc private func toggleLogin() { let s = SMAppService.mainApp; if s.status == .enabled { try? s.unregister() } else { try? s.register() } }
+    @objc private func toggleLogin() {
+        let s = SMAppService.mainApp
+        if s.status == .enabled { try? s.unregister(); UserDefaults.standard.set(true, forKey: "noLogin") } else { try? s.register(); UserDefaults.standard.removeObject(forKey: "noLogin") }
+    }
     @objc private func quit() { NSApp.terminate(nil) }
 }
 
