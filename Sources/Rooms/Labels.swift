@@ -44,7 +44,7 @@ import AppKit
         link = screen.displayLink(target: self, selector: #selector(tick)); link!.add(to: .main, forMode: .common)
         tick()
     }
-    private func isShowing() -> Bool {
+    func isShowing() -> Bool {
         if manager == nil, let app = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.WindowManager").first {
             managerID = app.processIdentifier; manager = AXUIElementCreateApplication(managerID); AXUIElementSetMessagingTimeout(manager!, 0.1)
         }

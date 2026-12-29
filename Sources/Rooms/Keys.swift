@@ -18,6 +18,8 @@ import Carbon.HIToolbox
     }
     var on = UserDefaults.standard.object(forKey: "keys") as? Bool ?? true { didSet { UserDefaults.standard.set(on, forKey: "keys"); register() } }
     let pins = Pins()
+    static let ours: Int64 = 0x524F_4F4D     // marks key presses Rooms makes itself
+    var missionControl: () -> Bool = { false }
     private var refs: [EventHotKeyRef] = [], handler: EventHandlerRef?, tap: CFMachPort?, last: (key: Key, at: Date)?
 
     func start() {
@@ -47,8 +49,14 @@ import Carbon.HIToolbox
     }
     private func take(_ type: CGEventType, _ e: CGEvent) -> Bool {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput { if let tap { CGEvent.tapEnable(tap: tap, enable: true) }; return false }
-        guard on else { return false }
         let f = e.flags, code = Int(e.getIntegerValueField(.keyboardEventKeycode))
+        if e.getIntegerValueField(.eventSourceUserData) == Self.ours { return false }
+        if Glide.on, let n = [kVK_ANSI_1, kVK_ANSI_2, kVK_ANSI_3, kVK_ANSI_4, kVK_ANSI_5].firstIndex(of: code),
+           f.intersection([.maskAlternate, .maskCommand, .maskControl, .maskShift]) == .maskAlternate, Glide.busy || !missionControl() {
+            if e.getIntegerValueField(.keyboardEventAutorepeat) == 0 { DispatchQueue.main.async { Glide.go(to: n + 1) } }
+            return true
+        }
+        guard on else { return false }
         guard f.contains(.maskCommand), !f.contains(.maskShift), !f.contains(.maskAlternate) else { return false }
         let mods = cmdKey | (f.contains(.maskControl) ? controlKey : 0)
         guard let k = Key.allCases.first(where: { $0.combo == (code, mods) }) else { return false }

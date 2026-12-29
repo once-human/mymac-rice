@@ -3,7 +3,7 @@ import AppKit
 
 /// Shows the desktop's name in the menu bar, hangs its wallpaper and listens for the Mission Control key.
 @MainActor final class Host: NSObject, NSApplicationDelegate, NSMenuDelegate {
-    private let tap = SoloTap(), labels = Labels(), keys = Keys()
+    private let tap = SoloTap(), labels = Labels(), keys = Keys(), saver = Saver()
     private var item: NSStatusItem!, room: Room?
 
     func applicationDidFinishLaunching(_ n: Notification) {
@@ -17,7 +17,11 @@ import AppKit
             UserDefaults.standard.set(true, forKey: "started"); try? SMAppService.mainApp.register()
         }
         keys.pins.changed = { [weak self] in self?.moved() }
-        tap.start { [labels, keys] in labels.start(); keys.start() }
+        tap.start { [labels, keys] in labels.start(); keys.start(); Swipes.shared.start() }
+        Glide.far = { [weak self] in self?.press($0) }
+        keys.missionControl = { [labels] in labels.isShowing() }
+        saver.pinned = { [keys] in keys.pins.apps }
+        saver.start()
     }
 
     @objc private func moved() {
@@ -47,20 +51,32 @@ import AppKit
         func add(_ title: String, _ on: Bool?, _ action: Selector) { let m = NSMenuItem(title: title, action: action, keyEquivalent: ""); m.target = self; if let on { m.state = on ? .on : .off }; menu.addItem(m) }
         if !AXIsProcessTrusted() { add("Allow the Mission Control Key…", nil, #selector(allow)) }
         add("Tap Globe for Mission Control", tap.globe, #selector(toggleGlobe))
+        add("Fast Desktop Switching", Glide.on, #selector(toggleGlide))
+        add("Freeze Idle Apps When Memory Is Tight", saver.on, #selector(toggleSaver))
+        for (pid, f) in saver.frozen { let m = NSMenuItem(title: "Wake \(f.name)", action: #selector(wake), keyEquivalent: ""); m.tag = Int(pid); m.target = self; m.indentationLevel = 1; menu.addItem(m) }
         add("Window Shortcuts", keys.on, #selector(toggleKeys))
         if !keys.pins.names.isEmpty { add("Unpin \(keys.pins.names.joined(separator: ", "))", nil, #selector(unpin)) }
         add("Open at Login", SMAppService.mainApp.status == .enabled, #selector(toggleLogin))
         menu.addItem(.separator())
         add("Quit Rooms", nil, #selector(quit))
     }
-    @objc private func go(_ m: NSMenuItem) {      // presses Option and the number for you
+    @objc private func go(_ m: NSMenuItem) {      
         guard AXIsProcessTrusted() else { allow(); return }
-        let keys: [Int: CGKeyCode] = [1: 18, 2: 19, 3: 20, 4: 21, 5: 23]
-        guard let k = keys[m.tag] else { return }
-        for down in [true, false] { let e = CGEvent(keyboardEventSource: nil, virtualKey: k, keyDown: down); e?.flags = .maskAlternate; e?.post(tap: .cghidEventTap) }
+        if Glide.on { Glide.go(to: m.tag) } else { press(m.tag) }
+    }
+    /// Presses Option and the number, for Apple's own switch.
+    private func press(_ n: Int) {
+        guard let k: CGKeyCode = [1: 18, 2: 19, 3: 20, 4: 21, 5: 23][n] else { return }
+        for down in [true, false] {
+            let e = CGEvent(keyboardEventSource: nil, virtualKey: k, keyDown: down)
+            e?.flags = .maskAlternate; e?.setIntegerValueField(.eventSourceUserData, value: Keys.ours); e?.post(tap: .cghidEventTap)
+        }
     }
     @objc private func allow() { tap.ask() }
     @objc private func toggleGlobe() { tap.globe.toggle() }
+    @objc private func toggleGlide() { Glide.on.toggle() }
+    @objc private func toggleSaver() { saver.on.toggle() }
+    @objc private func wake(_ m: NSMenuItem) { saver.wake(pid_t(m.tag)) }
     @objc private func toggleKeys() { keys.on.toggle() }
     @objc private func unpin() { keys.pins.clear() }
     @objc private func toggleLogin() { let s = SMAppService.mainApp; if s.status == .enabled { try? s.unregister() } else { try? s.register() } }

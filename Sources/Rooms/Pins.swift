@@ -7,6 +7,7 @@ import ScreenCaptureKit
     private var all: [Pin] = [], timer: Timer?, monitor: Any?, observers: [Any] = []
     var changed: () -> Void = {}
     var names: [String] { all.map(\.name) }
+    var apps: Set<pid_t> { Set(all.map(\.pid)) }
 
     func toggle(_ app: NSRunningApplication) {
         guard let w = Window.front(app), let id = w.id else { NSSound.beep(); return }
@@ -54,6 +55,7 @@ import ScreenCaptureKit
 /// One pinned window and its live picture.
 @MainActor final class Pin: NSObject, SCStreamOutput, SCStreamDelegate {
     let id: CGWindowID, name: String
+    var pid: pid_t { app.processIdentifier }
     private let window: Window, app: NSRunningApplication, panel: NSPanel, picture = Picture()
     private var stream: SCStream!, size = CGSize.zero, opening = false, dead = false
 
