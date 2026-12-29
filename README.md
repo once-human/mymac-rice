@@ -27,6 +27,28 @@ To do this, Rooms checks each key press against this list. It never saves or sen
 
 macOS doesn't let an app hold another app's window on top. While you're in another app, Rooms shows a live picture of the pinned window in the same place. Click it to get the real window. Pinning needs the Screen Recording permission.
 
+## Speed
+
+macOS has no speed setting for its slides. Rooms keeps them and shortens them: **Option 1 to 5** and the Globe key play a quick swipe, and your own trackpad swipes land sooner after you let go. Jumps past several desktops use Apple's own switch. Turn it off with **Fast Desktop Switching** in the menu. It relies on private parts of macOS 27, so an update could break it.
+
+The rest of the Mac follows a few settings outside Rooms. To put one back, use `defaults delete` with the same names, then `killall Dock`.
+
+```bash
+defaults write com.apple.dock genie-speed -float 0.27              # minimise and restore
+defaults write com.apple.dock autohide-time-modifier -float 0.17   # Dock sliding in
+defaults write -g NSWindowResizeTime -float 0.08                   # zoom and resize
+defaults write -g com.apple.springing.delay -float 0.28            # folders opening while you drag
+defaults write -g NSInitialToolTipDelay -int 550                   # help tags
+```
+
+## Freezing idle apps
+
+When macOS says memory is tight, Rooms freezes big apps you haven't used for 15 minutes, or 5 if memory is critical. A frozen app stays open as you left it but does nothing, so its memory can move to the SSD and stay there. Click it and it wakes.
+
+It never freezes the app in front, pinned windows, chat and mail apps, Terminal, or anything playing, downloading, using the processor or running a command. The list is in `Saver.swift`. While frozen, an app can't get messages or finish background work.
+
+If Rooms stops for any reason, a small guardian process wakes everything. Turn it off with **Freeze Idle Apps When Memory Is Tight** in the menu.
+
 ## Change it
 
 To rename a desktop, edit `tools/name-wallpapers.swift` and `Sources/Rooms/Rooms.swift`. Then run `swift tools/name-wallpapers.swift` and `./build.sh`. You need Xcode and macOS 15 or later.
