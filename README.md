@@ -27,12 +27,6 @@ To do this, Rooms checks each key press against this list. It never saves or sen
 
 macOS doesn't let an app hold another app's window on top. While you're in another app, Rooms shows a live picture of the pinned window in the same place. Click it to get the real window. Pinning needs the Screen Recording permission.
 
-## Control Centre
-
-Rooms adds six buttons you can put in Control Centre: Current Desktop, Claude, Claude Onkar, ChatGPT, Telegram and Google Drive. Open Control Centre, click **Edit Controls** and search for Rooms. Rooms has to be running for them to work. This needs macOS 26 or later. The list of apps is in `Host.swift` and `Controls/Sources/Controls.swift`.
-
-If you hide the Rooms icon, turn it on again in **System Settings > Menu Bar > Menu Bar Controls** to reach its menu.
-
 ## Change it
 
-To rename a desktop, edit `tools/name-wallpapers.swift` and `Sources/Rooms/Room.swift`. Then run `swift tools/name-wallpapers.swift` and `./build.sh`. You need Xcode and macOS 15 or later.
+To rename a desktop, edit `tools/name-wallpapers.swift` and `Sources/Rooms/Rooms.swift`. Then run `swift tools/name-wallpapers.swift` and `./build.sh`. You need Xcode and macOS 15 or later.

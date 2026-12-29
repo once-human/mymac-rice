@@ -1,6 +1,5 @@
 import ServiceManagement
 import AppKit
-import WidgetKit
 
 /// Shows the desktop's name in the menu bar, hangs its wallpaper and listens for the Mission Control key.
 @MainActor final class Host: NSObject, NSApplicationDelegate, NSMenuDelegate {
@@ -18,21 +17,10 @@ import WidgetKit
             UserDefaults.standard.set(true, forKey: "started"); try? SMAppService.mainApp.register()
         }
         keys.pins.changed = { [weak self] in self?.moved() }
-        DistributedNotificationCenter.default().addObserver(self, selector: #selector(asked), name: .init("local.oncehuman.rooms.open"), object: nil, suspensionBehavior: .deliverImmediately)
         tap.start { [labels, keys] in labels.start(); keys.start() }
     }
 
-    /// A button in Control Centre was clicked. Only these can be opened.
-    @objc private func asked(_ n: Notification) {
-        let mine = NSHomeDirectory() + "/Applications/"
-        let apps = ["desktop": "/System/Applications/Mission Control.app", "claude": mine + "Claude Onkar.app", "onkar": mine + "Claude Onkar.app",
-                    "chatgpt": "/Applications/ChatGPT.app", "telegram": "/Applications/Telegram.app", "drive": "/Applications/Google Drive.app"]
-        guard let path = apps[n.object as? String ?? ""] else { return }
-        NSWorkspace.shared.openApplication(at: URL(filePath: path), configuration: .init())
-    }
-
     @objc private func moved() {
-        if #available(macOS 26.0, *) { ControlCenter.shared.reloadControls(ofKind: "rooms.desktop") }
         room = Spaces.current().flatMap { n in Room.all.first { $0.id == n } }
         item.button?.title = room.map { "\($0.id)  \($0.name)" } ?? Spaces.current().map { "Desktop \($0)" } ?? "Full screen"
         if !keys.pins.names.isEmpty { item.button?.title += "  ⦁ Pinned" }
