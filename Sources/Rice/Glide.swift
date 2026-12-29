@@ -18,6 +18,7 @@ import DockSwipe
         guard let n = Spaces.steps(to: desktop), n != 0 else { return }
         // Apple's own jump is the quickest way past several desktops.
         guard abs(n) == 1 else { far(desktop); return }
+        Spaces.head(n)
         move(n) { DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) { if let d = next { next = nil; go(to: d) } } }
     }
 
@@ -52,8 +53,8 @@ import DockSwipe
 final class Swipes: @unchecked Sendable {
     static let shared = Swipes()
     var on = UserDefaults.standard.object(forKey: "glide") as? Bool ?? true
-    /// Apple's slide takes about 0.53 seconds to settle after a gentle swipe. This makes it about 1.7 times quicker.
-    private let firm = 11.0
+    /// After you let go, Apple's slide takes about 0.42 seconds to land. This makes it about 0.23.
+    private let firm = 13.0
     private var tap: CFMachPort?
 
     func start() {
@@ -74,11 +75,14 @@ final class Swipes: @unchecked Sendable {
         let axis = e.getIntegerValueField(f(123))     // 1 is sideways, 2 is up and down
         // A Dock swipe that has just ended
         guard on, e.getIntegerValueField(f(110)) == 23, axis == 1 || axis == 2, e.getIntegerValueField(f(132)) == 4 else { return nil }
-        let speed = e.getDoubleValueField(f(axis == 2 ? 130 : 129)), progress = e.getDoubleValueField(f(124))
-        // Flicking back means you changed your mind, and there has to be a desktop there to land on.
-        guard abs(speed) > 0.05, abs(speed) < firm, speed * progress > 0 else { return nil }
-        let natural = UserDefaults.standard.object(forKey: "com.apple.swipescrolldirection") as? Bool ?? true
-        guard axis == 2 || Spaces.hasNeighbour((speed < 0) == natural ? 1 : -1) else { return nil }
-        return dock_swipe_with_speed(e, Int32(axis), speed < 0 ? -firm : firm)
+        let written = e.getDoubleValueField(f(axis == 2 ? 130 : 129)), progress = e.getDoubleValueField(f(124)), speed = dock_swipe_speed(e)
+        // Flicking back means you changed your mind.
+        guard abs(speed) > 0.05, written * progress > 0 else { if axis == 1 { Spaces.forget() }; return nil }
+        if axis == 1 {
+            // There has to be a desktop there to land on, or you'd be thrown against the edge.
+            let natural = UserDefaults.standard.object(forKey: "com.apple.swipescrolldirection") as? Bool ?? true
+            guard Spaces.head((speed < 0) == natural ? 1 : -1) else { return nil }
+        }
+        return abs(speed) < firm ? dock_swipe_with_speed(e, firm) : nil
     }
 }

@@ -1,6 +1,6 @@
 # Third-party code
 
-`Sources/Rooms/InpaintLayer.swift` comes from [Mission Control Rename](https://github.com/PirouzSR/mission-control-rename), and so do the lettering measurements in `Labels.swift`.
+`Sources/Rice/InpaintLayer.swift` comes from [Mission Control Rename](https://github.com/PirouzSR/mission-control-rename), and so do the lettering measurements in `Labels.swift`.
 
 MIT License
 

@@ -14,7 +14,7 @@ import ScreenCaptureKit
         let name = app.localizedName ?? "Window"
         if let i = all.firstIndex(where: { $0.id == id }) { all.remove(at: i).stop(); Note.show("\(name) unpinned", "pin.slash"); update(); return }
         guard CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess() else {
-            Note.show("Allow Rooms under Screen Recording first", "lock"); return
+            Note.show("Allow Rice under Screen Recording first", "lock"); return
         }
         Task {
             guard let p = await Pin(window: w, id: id, app: app, name: name) else { Note.show("Couldn't pin \(name)", "exclamationmark.triangle"); return }

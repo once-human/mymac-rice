@@ -1,4 +1,6 @@
-# Rooms
+# Rice
+
+Everything that makes this Mac mine, in one small menu bar app. It started as Rooms, which only named the desktops.
 
 Gives each macOS desktop a name and a wallpaper: Home, Browse, Claude, Build and Studio.
 
@@ -8,7 +10,7 @@ The names are part of the wallpapers, so they move with the desktop. Home keeps 
 
 ## Names in Mission Control
 
-macOS can't rename desktops, so Rooms covers the words "Desktop 1" to "Desktop 5" and writes your names there. It fills in the background live and fades the names in once the bar stops moving. Apple's labels show while the bar opens, expands or closes. This works in Dark Mode and needs the Accessibility permission. It relies on private parts of macOS 27, so an update could break it.
+macOS can't rename desktops, so Rice covers the words "Desktop 1" to "Desktop 5" and writes your names there. It fills in the background live and fades the names in once the bar stops moving. Apple's labels show while the bar opens, expands or closes. This works in Dark Mode and needs the Accessibility permission. It relies on private parts of macOS 27, so an update could break it.
 
 ## Window shortcuts
 
@@ -23,15 +25,15 @@ These work in every app. Turn them off with **Window Shortcuts** in the menu.
 | Control Command D | What Command D did before |
 | Control Command S | What Command Shift S did before |
 
-To do this, Rooms checks each key press against this list. It never saves or sends any.
+To do this, Rice checks each key press against this list. It never saves or sends any.
 
-macOS doesn't let an app hold another app's window on top. While you're in another app, Rooms shows a live picture of the pinned window in the same place. Click it to get the real window. Pinning needs the Screen Recording permission.
+macOS doesn't let an app hold another app's window on top. While you're in another app, Rice shows a live picture of the pinned window in the same place. Click it to get the real window. Pinning needs the Screen Recording permission.
 
 ## Speed
 
-macOS has no speed setting for its slides. Rooms keeps them and shortens them: **Option 1 to 5** and the Globe key play a quick swipe, and your own trackpad swipes land sooner after you let go. Jumps past several desktops use Apple's own switch. Turn it off with **Fast Desktop Switching** in the menu. It relies on private parts of macOS 27, so an update could break it.
+macOS has no speed setting for its slides. Rice keeps them and shortens them: **Option 1 to 5** and the Globe key play a quick swipe, and your own trackpad swipes land sooner after you let go. Jumps past several desktops use Apple's own switch. Turn it off with **Fast Desktop Switching** in the menu. It relies on private parts of macOS 27, so an update could break it.
 
-The rest of the Mac follows a few settings outside Rooms. To put one back, use `defaults delete` with the same names, then `killall Dock`.
+The rest of the Mac follows a few settings outside Rice. To put one back, use `defaults delete` with the same names, then `killall Dock`.
 
 ```bash
 defaults write com.apple.dock genie-speed -float 0.27              # minimise and restore
@@ -43,12 +45,20 @@ defaults write -g NSInitialToolTipDelay -int 550                   # help tags
 
 ## Freezing idle apps
 
-When macOS says memory is tight, Rooms freezes big apps you haven't used for 15 minutes, or 5 if memory is critical. A frozen app stays open as you left it but does nothing, so its memory can move to the SSD and stay there. Click it and it wakes.
+Rice freezes any app you haven't used for 20 minutes. When macOS says memory is tight that becomes 10, and 5 when it is critical. A frozen app stays open as you left it but does nothing, so its memory can move to the SSD and stay there. Click it and it wakes.
 
-It never freezes the app in front, pinned windows, chat and mail apps, Terminal, or anything playing, downloading, using the processor or running a command. The list is in `Saver.swift`. While frozen, an app can't get messages or finish background work.
+It never freezes the app in front, pinned windows, chat and mail apps, Terminal, Crate, LocalSend, iPhone Mirroring, or anything playing, downloading, using the processor or running a command. The list is in `Saver.swift`. While frozen, an app can't get messages or finish background work.
 
-If Rooms stops for any reason, a small guardian process wakes everything. Turn it off with **Freeze Idle Apps When Memory Is Tight** in the menu.
+If Rice stops for any reason, a small guardian process wakes everything. Turn it off with **Freeze Idle Apps** in the menu.
+
+## Running servers
+
+The small arrow in the menu bar lists every server you have running, with its project, type, port and memory. From there you can open it, show its folder or stop it. The number is how many are running. macOS's own services and installed apps are left out. iOS simulators and Android emulators are included.
+
+## Closing from Mission Control
+
+Middle click a window to close it, or point at it and press **Q**. Closing an app's last window quits the app. Apps can still ask about unsaved work. A three-finger tap works too if another app, such as Vorssaint, turns it into a middle click.
 
 ## Change it
 
-To rename a desktop, edit `tools/name-wallpapers.swift` and `Sources/Rooms/Rooms.swift`. Then run `swift tools/name-wallpapers.swift` and `./build.sh`. You need Xcode and macOS 15 or later.
+To rename a desktop, edit `tools/name-wallpapers.swift` and `Sources/Rice/Rice.swift`. Then run `swift tools/name-wallpapers.swift` and `./build.sh`. You need Xcode and macOS 15 or later.

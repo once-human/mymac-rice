@@ -44,6 +44,14 @@ import AppKit
         link = screen.displayLink(target: self, selector: #selector(tick)); link!.add(to: .main, forMode: .common)
         tick()
     }
+    /// The windows Mission Control knows about, with the identity of the app each belongs to and whether it is on this desktop.
+    func windows() -> [(app: String, title: String, frame: CGRect, here: Bool)] {
+        guard isShowing(), let manager, let now = Spaces.id(), let display = children(manager).first(where: { text($0, kAXIdentifierAttribute) == "mc.display" }) else { return [] }
+        return children(display).compactMap { b in
+            guard let id = text(b, kAXIdentifierAttribute), let cut = id.range(of: ".space.", options: .backwards) else { return nil }
+            return (String(id[..<cut.lowerBound]), text(b, kAXTitleAttribute) ?? "", frame(b), id[cut.upperBound...] == "\(now)")
+        }
+    }
     func isShowing() -> Bool {
         if manager == nil, let app = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.WindowManager").first {
             managerID = app.processIdentifier; manager = AXUIElementCreateApplication(managerID); AXUIElementSetMessagingTimeout(manager!, 0.1)

@@ -13,7 +13,7 @@ struct Room: Identifiable {
     ]
 }
 
-@main struct RoomsApp {
+@main struct RiceApp {
     @MainActor static func main() {
         if CommandLine.arguments.contains("--guardian") { Guardian.wait() }
         let app = NSApplication.shared, delegate = Host()

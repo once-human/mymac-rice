@@ -209,7 +209,7 @@ bool dock_swipe(int axis, int phase, double progress, double velocity) {
         CGEventSetDoubleValueField(ev, kCGEventGestureZoomDeltaY, 3.0);
         CGEventSetDoubleValueField(ev, kCGEventSourceUnixProcessIDAlias, (double)mach_absolute_time());
         CGEventSetDoubleValueField(ev, upright ? kCGEventGestureSwipePositionY : kCGEventGestureSwipePositionX, 0.1);
-        if (phase == kCGSGesturePhaseEnded) CGEventSetDoubleValueField(ev, upright ? kCGEventGestureSwipeVelocityY : kCGEventGestureSwipeVelocityX, velocity);
+        if (phase == kCGSGesturePhaseEnded) { CGEventSetDoubleValueField(ev, kCGEventGestureSwipeVelocityX, velocity); CGEventSetDoubleValueField(ev, kCGEventGestureSwipeVelocityY, velocity); }
         CGEventSetIntegerValueField(companion, kCGSEventTypeField, kCGSEventGesture);
         whole = augment_event(ev);
         if (whole) { CGEventPost(kCGSessionEventTap, whole); CGEventPost(kCGSessionEventTap, companion); }
@@ -221,8 +221,8 @@ bool dock_swipe(int axis, int phase, double progress, double velocity) {
     return ok;
 }
 
-/// Finds the trackpad data inside a serialized swipe and sets how fast it ended. Everything else stays as it was.
-static bool set_speed(uint8_t *bytes, size_t length, int axis, double velocity) {
+/// Finds the speed inside a serialized swipe's trackpad data, or returns 0.
+static size_t find_speed(const uint8_t *bytes, size_t length) {
     const size_t head = sizeof(IOHIDSystemQueueElementHeader);
     for (size_t i = 4; i + 4 + head <= length; i++) {
         if (bytes[i + 2] != (4205 >> 8) || bytes[i + 3] != (4205 & 0xFF)) continue;
@@ -230,29 +230,48 @@ static bool set_speed(uint8_t *bytes, size_t length, int axis, double velocity) 
         if (size < head + sizeof(IOHIDFluidTouchGestureData) || start + size > length) continue;
         IOHIDSystemQueueElementHeader h; memcpy(&h, bytes + start, head);
         size_t at = start + head + h.attribute_length, end = start + size;
-        bool swipe = false, done = false;
+        bool swipe = false;
         for (uint32_t n = 0; n < h.event_count && at + sizeof(IOHIDEventBase) <= end; n++) {
             IOHIDEventBase b; memcpy(&b, bytes + at, sizeof b);
             if (b.size < sizeof b || at + b.size > end) break;
             if (b.type == kIOHIDEventTypeFluidTouchGesture) swipe = true;
-            if (b.type == kIOHIDEventTypeVelocity && swipe && b.size >= sizeof(IOHIDVelocityEventData)) {
-                int32_t v = to_fixed1616(velocity); memcpy(bytes + at + (axis == 2 ? offsetof(IOHIDVelocityEventData, velocity_y) : offsetof(IOHIDVelocityEventData, velocity_x)), &v, sizeof v); done = true;
-            }
+            if (b.type == kIOHIDEventTypeVelocity && swipe && b.size >= sizeof(IOHIDVelocityEventData)) return at + offsetof(IOHIDVelocityEventData, velocity_x);
             at += b.size;
         }
-        if (done) return true;
     }
-    return false;
+    return 0;
 }
 
-CGEventRef dock_swipe_with_speed(CGEventRef event, int axis, double velocity) {
+double dock_swipe_speed(CGEventRef event) {
+    CFDataRef data = CGEventCreateData(kCFAllocatorDefault, event);
+    if (!data) return 0;
+    size_t at = find_speed(CFDataGetBytePtr(data), (size_t)CFDataGetLength(data));
+    int32_t v = 0; if (at) memcpy(&v, CFDataGetBytePtr(data) + at, sizeof v);
+    CFRelease(data);
+    return v / 65536.0;
+}
+
+CGEventRef dock_swipe_with_speed(CGEventRef event, double speed) {
     CFDataRef data = CGEventCreateData(kCFAllocatorDefault, event);
     if (!data) return NULL;
     CFMutableDataRef copy = CFDataCreateMutableCopy(kCFAllocatorDefault, 0, data);
     CFRelease(data);
     if (!copy) return NULL;
-    CGEventRef out = set_speed(CFDataGetMutableBytePtr(copy), (size_t)CFDataGetLength(copy), axis, velocity) ? CGEventCreateFromData(kCFAllocatorDefault, copy) : NULL;
+    uint8_t *bytes = CFDataGetMutableBytePtr(copy);
+    size_t at = find_speed(bytes, (size_t)CFDataGetLength(copy));
+    CGEventRef out = NULL;
+    if (at) {
+        // The trackpad writes both directions the same, but this copy can have the opposite sign from the event's own
+        // fields. Each keeps its sign. Mixing them up throws the desktop backwards.
+        int32_t old; memcpy(&old, bytes + at, sizeof old);
+        int32_t v = to_fixed1616(old < 0 ? -speed : speed);
+        memcpy(bytes + at, &v, sizeof v); memcpy(bytes + at + sizeof v, &v, sizeof v);
+        out = CGEventCreateFromData(kCFAllocatorDefault, copy);
+    }
     CFRelease(copy);
-    if (out) CGEventSetDoubleValueField(out, axis == 2 ? kCGEventGestureSwipeVelocityY : kCGEventGestureSwipeVelocityX, velocity);
+    for (int i = 0; out && i < 2; i++) {
+        CGEventField f = i ? kCGEventGestureSwipeVelocityY : kCGEventGestureSwipeVelocityX;
+        CGEventSetDoubleValueField(out, f, CGEventGetDoubleValueField(event, f) < 0 ? -speed : speed);
+    }
     return out;
 }

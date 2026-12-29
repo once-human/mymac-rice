@@ -1,6 +1,6 @@
 // swift-tools-version: 6.0
 import PackageDescription
 
-let package = Package(name: "Rooms", platforms: [.macOS(.v15)],
+let package = Package(name: "Rice", platforms: [.macOS(.v15)],
     targets: [.target(name: "DockSwipe"),
-              .executableTarget(name: "Rooms", dependencies: ["DockSwipe"], swiftSettings: [.swiftLanguageMode(.v5), .enableUpcomingFeature("BareSlashRegexLiterals")])])
+              .executableTarget(name: "Rice", dependencies: ["DockSwipe"], swiftSettings: [.swiftLanguageMode(.v5), .enableUpcomingFeature("BareSlashRegexLiterals")])])

@@ -1,16 +1,18 @@
 import AppKit
 import IOKit.pwr_mgt
 
-/// When memory is tight, freezes heavy apps you haven't used for a while. A frozen app stays open exactly as you left
+/// Freezes apps you haven't used for a while. A frozen app stays open exactly as you left
 /// it, but does nothing, so macOS can move its memory out of the way for good. Going back to it wakes it at once.
 /// Anything that is doing something is left alone.
 @MainActor final class Saver {
-    /// How long an app must go unused: normally, and when macOS says memory is critical.
-    static let idle: TimeInterval = 15 * 60, idleCritical: TimeInterval = 5 * 60
-    static let smallest: UInt64 = 150 << 20
-    /// These bring you messages or hold your work, so they always stay open.
+    /// How long an app must go unused. The tighter memory is, the sooner it is frozen.
+    static var idle: TimeInterval { switch pressure { case 4...: 5 * 60; case 2...: 10 * 60; default: 20 * 60 } }
+    /// Freezing anything smaller gains nothing.
+    static let smallest: UInt64 = 40 << 20
+    /// These bring you messages, files or calls, or work quietly in the background. They are never frozen.
     static let keep: Set<String> = ["com.apple.finder", "com.apple.mail", "com.apple.MobileSMS", "com.apple.FaceTime", "com.apple.mobilephone", "com.apple.iCal",
-        "net.whatsapp.WhatsApp", "ru.keepcoder.Telegram", "com.apple.Terminal", "com.vorssaint.utils", "local.oncehuman.rooms", "in.onkaryaglewad.DeskAgent"]
+        "net.whatsapp.WhatsApp", "ru.keepcoder.Telegram", "com.apple.Terminal", "com.vorssaint.utils", "local.oncehuman.rooms", "in.onkaryaglewad.DeskAgent",
+        "local.oncehuman.crate", "org.localsend.localsendApp", "com.apple.ScreenContinuity", "com.apple.iphonesimulator"]
     static let shells: Set<String> = ["zsh", "bash", "fish", "sh"], workers: Set<String> = ["claude", "codex-exec", "xcodebuild", "swift-build", "ffmpeg", "java"]
 
     var on = UserDefaults.standard.object(forKey: "saver") as? Bool ?? true { didSet { UserDefaults.standard.set(on, forKey: "saver"); if !on { wakeAll() } } }
@@ -21,7 +23,7 @@ import IOKit.pwr_mgt
 
     func start() {
         guard timer == nil else { return }
-        // In case Rooms and its guardian were both killed last time.
+        // In case Rice and its guardian were both killed last time.
         (UserDefaults.standard.array(forKey: "frozen") as? [Int] ?? []).forEach { kill(pid_t($0), SIGCONT) }
         let center = NSWorkspace.shared.notificationCenter
         for n in [NSWorkspace.didActivateApplicationNotification, NSWorkspace.didDeactivateApplicationNotification, NSWorkspace.didUnhideApplicationNotification] {
@@ -68,11 +70,10 @@ import IOKit.pwr_mgt
     struct Verdict { let app: NSRunningApplication, size: UInt64, stays: String? }
 
     func check() {
-        let p = Self.pressure
         guard on else { return }
-        let ready = verdicts(idle: p >= 4 ? Self.idleCritical : Self.idle)      // also keeps the processor readings fresh
+        let ready = verdicts(idle: Self.idle)      // also keeps the processor readings fresh
         for (pid, _) in frozen where kill(pid, 0) != 0 { frozen[pid] = nil }
-        if p >= 2 { ready.filter { $0.stays == nil }.forEach(freeze) }
+        ready.filter { $0.stays == nil }.forEach(freeze)
     }
 
     func verdicts(idle: TimeInterval) -> [Verdict] {
@@ -107,7 +108,7 @@ import IOKit.pwr_mgt
     }
 }
 
-/// A tiny second copy of Rooms that only waits. If Rooms ever stops for any reason, it wakes every frozen app.
+/// A tiny second copy of Rice that only waits. If Rice ever stops for any reason, it wakes every frozen app.
 @MainActor final class Guardian {
     private var pipe: Pipe?
     func tell(_ pids: [pid_t]) {

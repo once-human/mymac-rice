@@ -18,8 +18,8 @@ import Carbon.HIToolbox
     }
     var on = UserDefaults.standard.object(forKey: "keys") as? Bool ?? true { didSet { UserDefaults.standard.set(on, forKey: "keys"); register() } }
     let pins = Pins()
-    static let ours: Int64 = 0x524F_4F4D     // marks key presses Rooms makes itself
-    var missionControl: () -> Bool = { false }
+    static let ours: Int64 = 0x524F_4F4D     // marks key presses Rice makes itself
+    var missionControl: () -> Bool = { false }, quit: (CGPoint) -> Void = { _ in }
     private var refs: [EventHotKeyRef] = [], handler: EventHandlerRef?, tap: CFMachPort?, last: (key: Key, at: Date)?
 
     func start() {
@@ -39,18 +39,27 @@ import Carbon.HIToolbox
     /// Some apps switch off other apps' shortcuts while they're in front. Taking the keys here, before any app gets
     /// them, works everywhere. The registered shortcuts stay as a backup for when macOS hides typing, as in password boxes.
     private func listen() {
-        tap = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap, eventsOfInterest: 1 << CGEventType.keyDown.rawValue, callback: { _, type, event, me in
+        tap = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap, eventsOfInterest: 1 << CGEventType.keyDown.rawValue | 1 << CGEventType.otherMouseDown.rawValue, callback: { _, type, event, me in
             let keys = Unmanaged<Keys>.fromOpaque(me!).takeUnretainedValue()
             let ours = MainActor.assumeIsolated { keys.take(type, event) }
             return ours ? nil : Unmanaged.passUnretained(event)
         }, userInfo: Unmanaged.passUnretained(self).toOpaque())
-        guard let tap else { NSLog("Rooms: can't listen for keys"); return }
+        guard let tap else { NSLog("Rice: can't listen for keys"); return }
         CFRunLoopAddSource(CFRunLoopGetMain(), CFMachPortCreateRunLoopSource(nil, tap, 0), .commonModes)
     }
     private func take(_ type: CGEventType, _ e: CGEvent) -> Bool {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput { if let tap { CGEvent.tapEnable(tap: tap, enable: true) }; return false }
+        if type == .otherMouseDown {
+            guard e.getIntegerValueField(.mouseEventButtonNumber) == 2, missionControl() else { return false }
+            let p = e.location; DispatchQueue.main.async { self.quit(p) }
+            return true
+        }
         let f = e.flags, code = Int(e.getIntegerValueField(.keyboardEventKeycode))
         if e.getIntegerValueField(.eventSourceUserData) == Self.ours { return false }
+        if code == kVK_ANSI_Q, f.isDisjoint(with: [.maskAlternate, .maskControl, .maskShift]), missionControl() {
+            if e.getIntegerValueField(.keyboardEventAutorepeat) == 0 { let p = e.location; DispatchQueue.main.async { self.quit(p) } }
+            return true
+        }
         if Glide.on, let n = [kVK_ANSI_1, kVK_ANSI_2, kVK_ANSI_3, kVK_ANSI_4, kVK_ANSI_5].firstIndex(of: code),
            f.intersection([.maskAlternate, .maskCommand, .maskControl, .maskShift]) == .maskAlternate, Glide.busy || !missionControl() {
             if e.getIntegerValueField(.keyboardEventAutorepeat) == 0 { DispatchQueue.main.async { Glide.go(to: n + 1) } }
@@ -70,7 +79,7 @@ import Carbon.HIToolbox
         for k in Key.allCases {
             var ref: EventHotKeyRef?
             let s = RegisterEventHotKey(UInt32(k.combo.code), UInt32(k.combo.mods), EventHotKeyID(signature: 0x524F_4F4D, id: k.rawValue), GetApplicationEventTarget(), 0, &ref)
-            if let ref { refs.append(ref) } else { NSLog("Rooms: %@ is taken (%d)", "\(k)", s) }
+            if let ref { refs.append(ref) } else { NSLog("Rice: %@ is taken (%d)", "\(k)", s) }
         }
     }
 
