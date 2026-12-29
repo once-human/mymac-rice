@@ -8,6 +8,7 @@ import AppKit
 
     func applicationDidFinishLaunching(_ n: Notification) {
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        item.autosaveName = "rooms"     // macOS remembers the icon's place under this name
         let menu = NSMenu(); menu.delegate = self; item.menu = menu
 
         moved()
@@ -46,7 +47,6 @@ import AppKit
         func add(_ title: String, _ on: Bool?, _ action: Selector) { let m = NSMenuItem(title: title, action: action, keyEquivalent: ""); m.target = self; if let on { m.state = on ? .on : .off }; menu.addItem(m) }
         if !AXIsProcessTrusted() { add("Allow the Mission Control Key…", nil, #selector(allow)) }
         add("Tap Globe for Mission Control", tap.globe, #selector(toggleGlobe))
-        add("Tap Option for Mission Control", tap.option, #selector(toggleOption))
         add("Window Shortcuts", keys.on, #selector(toggleKeys))
         if !keys.pins.names.isEmpty { add("Unpin \(keys.pins.names.joined(separator: ", "))", nil, #selector(unpin)) }
         add("Open at Login", SMAppService.mainApp.status == .enabled, #selector(toggleLogin))
@@ -61,18 +61,16 @@ import AppKit
     }
     @objc private func allow() { tap.ask() }
     @objc private func toggleGlobe() { tap.globe.toggle() }
-    @objc private func toggleOption() { tap.option.toggle() }
     @objc private func toggleKeys() { keys.on.toggle() }
     @objc private func unpin() { keys.pins.clear() }
     @objc private func toggleLogin() { let s = SMAppService.mainApp; if s.status == .enabled { try? s.unregister() } else { try? s.register() } }
     @objc private func quit() { NSApp.terminate(nil) }
 }
 
-/// Opens Mission Control when Globe or Option is tapped on its own. Held keys, shortcuts and clicks don't count.
+/// Opens Mission Control when Globe is tapped on its own. Held keys, shortcuts and clicks don't count.
 /// It never looks at which other key was pressed, only that one was.
 @MainActor final class SoloTap {
     var globe = UserDefaults.standard.object(forKey: "globe") as? Bool ?? true { didSet { UserDefaults.standard.set(globe, forKey: "globe") } }
-    var option = UserDefaults.standard.object(forKey: "option") as? Bool ?? true { didSet { UserDefaults.standard.set(option, forKey: "option") } }
     private var monitor: Any?, down: (key: UInt16, at: TimeInterval)?
 
     func start(whenAllowed: @escaping @MainActor () -> Void) {
@@ -93,7 +91,7 @@ import AppKit
     private func saw(_ e: NSEvent) {
         guard e.type == .flagsChanged else { down = nil; return }
         let held = e.modifierFlags.intersection([.command, .control, .option, .shift, .function])
-        let wanted = (globe && e.keyCode == 63 && held == .function) || (option && (e.keyCode == 58 || e.keyCode == 61) && held == .option)
+        let wanted = globe && e.keyCode == 63 && held == .function
         if wanted && down == nil { down = (e.keyCode, e.timestamp); return }
         if held.isEmpty, let d = down, d.key == e.keyCode, e.timestamp - d.at < 0.28 {
             NSWorkspace.shared.openApplication(at: URL(filePath: "/System/Applications/Mission Control.app"), configuration: .init())
