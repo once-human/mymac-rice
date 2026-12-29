@@ -196,19 +196,20 @@ static CGEventRef augment_event(CGEventRef event) {
     return result;
 }
 
-bool dock_swipe(int phase, double progress, double velocity) {
+bool dock_swipe(int axis, int phase, double progress, double velocity) {
+    const bool upright = axis == 2;
     CGEventRef ev = CGEventCreate(NULL), companion = CGEventCreate(NULL), whole = NULL;
     if (ev && companion) {
         CGEventSetIntegerValueField(ev, kCGSEventTypeField, kCGSEventDockControl);
         CGEventSetIntegerValueField(ev, kCGEventGestureHIDType, kIOHIDEventTypeDockSwipe);
         CGEventSetIntegerValueField(ev, kCGEventGesturePhase, phase);
         CGEventSetIntegerValueField(ev, kCGEventGesturePhaseAlias, phase);
-        CGEventSetIntegerValueField(ev, kCGEventGestureSwipeMotion, kCGGestureMotionHorizontal);
+        CGEventSetIntegerValueField(ev, kCGEventGestureSwipeMotion, axis);
         CGEventSetDoubleValueField(ev, kCGEventGestureSwipeProgress, progress);
         CGEventSetDoubleValueField(ev, kCGEventGestureZoomDeltaY, 3.0);
         CGEventSetDoubleValueField(ev, kCGEventSourceUnixProcessIDAlias, (double)mach_absolute_time());
-        CGEventSetDoubleValueField(ev, kCGEventGestureSwipePositionX, 0.1);
-        if (phase == kCGSGesturePhaseEnded) CGEventSetDoubleValueField(ev, kCGEventGestureSwipeVelocityX, velocity);
+        CGEventSetDoubleValueField(ev, upright ? kCGEventGestureSwipePositionY : kCGEventGestureSwipePositionX, 0.1);
+        if (phase == kCGSGesturePhaseEnded) CGEventSetDoubleValueField(ev, upright ? kCGEventGestureSwipeVelocityY : kCGEventGestureSwipeVelocityX, velocity);
         CGEventSetIntegerValueField(companion, kCGSEventTypeField, kCGSEventGesture);
         whole = augment_event(ev);
         if (whole) { CGEventPost(kCGSessionEventTap, whole); CGEventPost(kCGSessionEventTap, companion); }
@@ -221,7 +222,7 @@ bool dock_swipe(int phase, double progress, double velocity) {
 }
 
 /// Finds the trackpad data inside a serialized swipe and sets how fast it ended. Everything else stays as it was.
-static bool set_speed(uint8_t *bytes, size_t length, double velocity) {
+static bool set_speed(uint8_t *bytes, size_t length, int axis, double velocity) {
     const size_t head = sizeof(IOHIDSystemQueueElementHeader);
     for (size_t i = 4; i + 4 + head <= length; i++) {
         if (bytes[i + 2] != (4205 >> 8) || bytes[i + 3] != (4205 & 0xFF)) continue;
@@ -235,7 +236,7 @@ static bool set_speed(uint8_t *bytes, size_t length, double velocity) {
             if (b.size < sizeof b || at + b.size > end) break;
             if (b.type == kIOHIDEventTypeFluidTouchGesture) swipe = true;
             if (b.type == kIOHIDEventTypeVelocity && swipe && b.size >= sizeof(IOHIDVelocityEventData)) {
-                int32_t v = to_fixed1616(velocity); memcpy(bytes + at + offsetof(IOHIDVelocityEventData, velocity_x), &v, sizeof v); done = true;
+                int32_t v = to_fixed1616(velocity); memcpy(bytes + at + (axis == 2 ? offsetof(IOHIDVelocityEventData, velocity_y) : offsetof(IOHIDVelocityEventData, velocity_x)), &v, sizeof v); done = true;
             }
             at += b.size;
         }
@@ -244,14 +245,14 @@ static bool set_speed(uint8_t *bytes, size_t length, double velocity) {
     return false;
 }
 
-CGEventRef dock_swipe_with_speed(CGEventRef event, double velocity) {
+CGEventRef dock_swipe_with_speed(CGEventRef event, int axis, double velocity) {
     CFDataRef data = CGEventCreateData(kCFAllocatorDefault, event);
     if (!data) return NULL;
     CFMutableDataRef copy = CFDataCreateMutableCopy(kCFAllocatorDefault, 0, data);
     CFRelease(data);
     if (!copy) return NULL;
-    CGEventRef out = set_speed(CFDataGetMutableBytePtr(copy), (size_t)CFDataGetLength(copy), velocity) ? CGEventCreateFromData(kCFAllocatorDefault, copy) : NULL;
+    CGEventRef out = set_speed(CFDataGetMutableBytePtr(copy), (size_t)CFDataGetLength(copy), axis, velocity) ? CGEventCreateFromData(kCFAllocatorDefault, copy) : NULL;
     CFRelease(copy);
-    if (out) CGEventSetDoubleValueField(out, kCGEventGestureSwipeVelocityX, velocity);
+    if (out) CGEventSetDoubleValueField(out, axis == 2 ? kCGEventGestureSwipeVelocityY : kCGEventGestureSwipeVelocityX, velocity);
     return out;
 }

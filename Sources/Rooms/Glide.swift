@@ -25,22 +25,29 @@ import DockSwipe
     static func move(_ steps: Int, done: @escaping @MainActor () -> Void = {}) {
         guard steps != 0, timer == nil else { return }
         let natural = UserDefaults.standard.object(forKey: "com.apple.swipescrolldirection") as? Bool ?? true
-        let end = Double(steps) * (natural ? -1 : 1), start = CACurrentMediaTime(), total = length
-        _ = dock_swipe(1, end * 0.0001, 0)
+        play(axis: 1, to: Double(steps) * (natural ? -1 : 1), seconds: length, done: done)
+    }
+
+    /// Opens or closes Mission Control. Quicker than Apple's own way, which starts a little app first.
+    static func missionControl(open: Bool) { if timer == nil { play(axis: 2, to: open ? 1 : -1, seconds: 0.1) } }
+
+    private static func play(axis: Int32, to end: Double, seconds total: Double, done: @escaping @MainActor () -> Void = {}) {
+        let start = CACurrentMediaTime()
+        _ = dock_swipe(axis, 1, end * 0.0001, 0)
         let t = DispatchSource.makeTimerSource(flags: .strict, queue: .main)
         t.schedule(deadline: .now(), repeating: .milliseconds(8), leeway: .milliseconds(1))
         t.setEventHandler { MainActor.assumeIsolated {
             let x = min(1, (CACurrentMediaTime() - start) / total), ease = 1 - pow(1 - x, 2.2)
-            _ = dock_swipe(2, end * max(0.0001, ease), 0)
+            _ = dock_swipe(axis, 2, end * max(0.0001, ease), 0)
             guard x >= 1 else { return }
-            _ = dock_swipe(4, end, end * fling)
+            _ = dock_swipe(axis, 4, end, end * fling)
             timer?.cancel(); timer = nil; done()
         } }
         timer = t; t.resume()
     }
 }
 
-/// Makes trackpad swipes between desktops land sooner. The slide still follows your fingers. Only the last event, when
+/// Makes trackpad swipes between desktops, and into Mission Control, land sooner. The slide still follows your fingers. Only the last event, when
 /// you let go, is changed: a gentle finish is given the strength of a firm one.
 final class Swipes: @unchecked Sendable {
     static let shared = Swipes()
@@ -64,13 +71,14 @@ final class Swipes: @unchecked Sendable {
     private func finish(_ type: CGEventType, _ e: CGEvent) -> CGEvent? {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput { if let tap { CGEvent.tapEnable(tap: tap, enable: true) }; return nil }
         func f(_ n: UInt32) -> CGEventField { CGEventField(rawValue: n)! }
-        // A sideways Dock swipe that has just ended
-        guard on, e.getIntegerValueField(f(110)) == 23, e.getIntegerValueField(f(123)) == 1, e.getIntegerValueField(f(132)) == 4 else { return nil }
-        let speed = e.getDoubleValueField(f(129)), progress = e.getDoubleValueField(f(124))
+        let axis = e.getIntegerValueField(f(123))     // 1 is sideways, 2 is up and down
+        // A Dock swipe that has just ended
+        guard on, e.getIntegerValueField(f(110)) == 23, axis == 1 || axis == 2, e.getIntegerValueField(f(132)) == 4 else { return nil }
+        let speed = e.getDoubleValueField(f(axis == 2 ? 130 : 129)), progress = e.getDoubleValueField(f(124))
         // Flicking back means you changed your mind, and there has to be a desktop there to land on.
         guard abs(speed) > 0.05, abs(speed) < firm, speed * progress > 0 else { return nil }
         let natural = UserDefaults.standard.object(forKey: "com.apple.swipescrolldirection") as? Bool ?? true
-        guard Spaces.hasNeighbour((speed < 0) == natural ? 1 : -1) else { return nil }
-        return dock_swipe_with_speed(e, speed < 0 ? -firm : firm)
+        guard axis == 2 || Spaces.hasNeighbour((speed < 0) == natural ? 1 : -1) else { return nil }
+        return dock_swipe_with_speed(e, Int32(axis), speed < 0 ? -firm : firm)
     }
 }

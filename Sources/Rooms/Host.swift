@@ -19,6 +19,14 @@ import AppKit
         keys.pins.changed = { [weak self] in self?.moved() }
         tap.start { [labels, keys] in labels.start(); keys.start(); Swipes.shared.start() }
         Glide.far = { [weak self] in self?.press($0) }
+        tap.toggle = { [labels] in
+            func apple() { NSWorkspace.shared.openApplication(at: URL(filePath: "/System/Applications/Mission Control.app"), configuration: .init()) }
+            guard Glide.on else { apple(); return }
+            let was = labels.isShowing()
+            Glide.missionControl(open: !was)
+            // If macOS ever ignores the swipe, use Apple's way.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { if labels.isShowing() == was { apple() } }
+        }
         keys.missionControl = { [labels] in labels.isShowing() }
         saver.pinned = { [keys] in keys.pins.apps }
         saver.start()
@@ -86,6 +94,7 @@ import AppKit
 /// Opens Mission Control when Globe is tapped on its own. Held keys, shortcuts and clicks don't count.
 /// It never looks at which other key was pressed, only that one was.
 @MainActor final class SoloTap {
+    var toggle: () -> Void = {}
     var globe = UserDefaults.standard.object(forKey: "globe") as? Bool ?? true { didSet { UserDefaults.standard.set(globe, forKey: "globe") } }
     private var monitor: Any?, down: (key: UInt16, at: TimeInterval)?
 
@@ -110,7 +119,7 @@ import AppKit
         let wanted = globe && e.keyCode == 63 && held == .function
         if wanted && down == nil { down = (e.keyCode, e.timestamp); return }
         if held.isEmpty, let d = down, d.key == e.keyCode, e.timestamp - d.at < 0.28 {
-            NSWorkspace.shared.openApplication(at: URL(filePath: "/System/Applications/Mission Control.app"), configuration: .init())
+            toggle()
         }
         down = nil
     }
