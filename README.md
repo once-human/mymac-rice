@@ -62,3 +62,7 @@ Middle click a window to close it, or point at it and press **Q**. Closing an ap
 ## Change it
 
 To rename a desktop, edit `tools/name-wallpapers.swift` and `Sources/Rice/Rice.swift`. Then run `swift tools/name-wallpapers.swift` and `./build.sh`. You need Xcode and macOS 15 or later.
+
+## Licence
+
+[MIT](LICENSE). Parts adapted from other projects are listed in [THIRD-PARTY.md](THIRD-PARTY.md).
