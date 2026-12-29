@@ -3,7 +3,7 @@ import AppKit
 
 /// Shows the desktop's name in the menu bar, hangs its wallpaper and listens for the Mission Control key.
 @MainActor final class Host: NSObject, NSApplicationDelegate, NSMenuDelegate {
-    private let tap = SoloTap(), labels = Labels()
+    private let tap = SoloTap(), labels = Labels(), keys = Keys()
     private var item: NSStatusItem!, room: Room?
 
     func applicationDidFinishLaunching(_ n: Notification) {
@@ -15,12 +15,14 @@ import AppKit
         if UserDefaults.standard.object(forKey: "started") == nil {
             UserDefaults.standard.set(true, forKey: "started"); try? SMAppService.mainApp.register()
         }
-        tap.start { [labels] in labels.start() }
+        keys.pins.changed = { [weak self] in self?.moved() }
+        tap.start { [labels, keys] in labels.start(); keys.start() }
     }
 
     @objc private func moved() {
         room = Spaces.current().flatMap { n in Room.all.first { $0.id == n } }
         item.button?.title = room.map { "\($0.id)  \($0.name)" } ?? Spaces.current().map { "Desktop \($0)" } ?? "Full screen"
+        if !keys.pins.names.isEmpty { item.button?.title += "  ⦁ Pinned" }
         if let room { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [self] in dress(room) } }
     }
 
@@ -45,6 +47,8 @@ import AppKit
         if !AXIsProcessTrusted() { add("Allow the Mission Control Key…", nil, #selector(allow)) }
         add("Tap Globe for Mission Control", tap.globe, #selector(toggleGlobe))
         add("Tap Option for Mission Control", tap.option, #selector(toggleOption))
+        add("Window Shortcuts", keys.on, #selector(toggleKeys))
+        if !keys.pins.names.isEmpty { add("Unpin \(keys.pins.names.joined(separator: ", "))", nil, #selector(unpin)) }
         add("Open at Login", SMAppService.mainApp.status == .enabled, #selector(toggleLogin))
         menu.addItem(.separator())
         add("Quit Rooms", nil, #selector(quit))
@@ -58,6 +62,8 @@ import AppKit
     @objc private func allow() { tap.ask() }
     @objc private func toggleGlobe() { tap.globe.toggle() }
     @objc private func toggleOption() { tap.option.toggle() }
+    @objc private func toggleKeys() { keys.on.toggle() }
+    @objc private func unpin() { keys.pins.clear() }
     @objc private func toggleLogin() { let s = SMAppService.mainApp; if s.status == .enabled { try? s.unregister() } else { try? s.register() } }
     @objc private func quit() { NSApp.terminate(nil) }
 }
