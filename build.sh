@@ -21,8 +21,13 @@ cat > $A/Contents/Info.plist <<'PLIST'
 <key>LSUIElement</key><true/>
 </dict></plist>
 PLIST
+# The Control Centre buttons
+xcrun xcodebuild -quiet -project Controls/Controls.xcodeproj -target RoomsControls -configuration Release SYMROOT="$PWD/.build/controls" OBJROOT="$PWD/.build/controls" CODE_SIGNING_ALLOWED=NO build
+mkdir -p $A/Contents/PlugIns
+ditto .build/controls/Release/RoomsControls.appex $A/Contents/PlugIns/RoomsControls.appex
 # Signing with your own certificate lets macOS remember the permission you gave Rooms after a rebuild.
 ID=$(security find-identity -v -p codesigning | awk '/Apple Development/{print $2; exit}')
+codesign --force -s "${ID:--}" --entitlements Controls/Controls.entitlements $A/Contents/PlugIns/RoomsControls.appex
 codesign --force -s "${ID:--}" $A
 ditto $A ~/Applications/Rooms.app
 [[ $1 == --no-open ]] || open ~/Applications/Rooms.app

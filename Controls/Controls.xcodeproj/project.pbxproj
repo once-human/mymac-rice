@@ -1,0 +1,22 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1; classes = {}; objectVersion = 77;
+	objects = {
+		A1 = {isa = PBXFileSystemSynchronizedRootGroup; path = Sources; sourceTree = "<group>"; };
+		A2 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Spaces.swift; path = ../Sources/Rooms/Spaces.swift; sourceTree = SOURCE_ROOT; };
+		A3 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Room.swift; path = ../Sources/Rooms/Room.swift; sourceTree = SOURCE_ROOT; };
+		A4 = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; path = RoomsControls.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		B2 = {isa = PBXBuildFile; fileRef = A2; };
+		B3 = {isa = PBXBuildFile; fileRef = A3; };
+		G1 = {isa = PBXGroup; children = (A1, A2, A3, A4); sourceTree = "<group>"; };
+		S1 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (B2, B3); runOnlyForDeploymentPostprocessing = 0; };
+		F1 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		T1 = {isa = PBXNativeTarget; name = RoomsControls; productName = RoomsControls; productReference = A4; productType = "com.apple.product-type.app-extension"; buildConfigurationList = L2; buildPhases = (S1, F1); buildRules = (); dependencies = (); fileSystemSynchronizedGroups = (A1); };
+		P1 = {isa = PBXProject; attributes = {LastUpgradeCheck = 2700; }; buildConfigurationList = L1; compatibilityVersion = "Xcode 16.0"; developmentRegion = en; knownRegions = (en, Base); mainGroup = G1; projectDirPath = ""; projectRoot = ""; targets = (T1); };
+		C1 = {isa = XCBuildConfiguration; name = Release; buildSettings = {SDKROOT = macosx; MACOSX_DEPLOYMENT_TARGET = 26.0; SWIFT_VERSION = 5.0; SWIFT_COMPILATION_MODE = wholemodule; }; };
+		C2 = {isa = XCBuildConfiguration; name = Release; buildSettings = {PRODUCT_NAME = RoomsControls; PRODUCT_BUNDLE_IDENTIFIER = local.oncehuman.rooms.controls; INFOPLIST_FILE = Info.plist; GENERATE_INFOPLIST_FILE = NO; APPLICATION_EXTENSION_API_ONLY = YES; SKIP_INSTALL = YES; OTHER_LDFLAGS = ("-F/System/Library/PrivateFrameworks", "-framework", SkyLight); }; };
+		L1 = {isa = XCConfigurationList; buildConfigurations = (C1); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		L2 = {isa = XCConfigurationList; buildConfigurations = (C2); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+	};
+	rootObject = P1;
+}
