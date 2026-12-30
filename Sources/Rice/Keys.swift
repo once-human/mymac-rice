@@ -148,6 +148,8 @@ import Carbon.HIToolbox
         AXUIElementSetAttributeValue(ax, "AXSize" as CFString, z); AXUIElementSetAttributeValue(ax, "AXPosition" as CFString, p); AXUIElementSetAttributeValue(ax, "AXSize" as CFString, z)
     }
 
+    func grow(to size: CGSize) { var s = size; AXUIElementSetAttributeValue(ax, "AXSize" as CFString, AXValueCreate(.cgSize, &s)!) }
+
     func toggleFullScreen() {
         let now = Self.read(ax, "AXFullScreen") as? Bool ?? false
         if AXUIElementSetAttributeValue(ax, "AXFullScreen" as CFString, (!now) as CFBoolean) != .success { NSSound.beep() }

@@ -51,7 +51,7 @@ Press on empty space in the menu bar and drag, as in GNOME: left for the next de
 
 Rice freezes any app you haven't used for 20 minutes. When macOS says memory is tight that becomes 10, and 5 when it is critical. A frozen app stays open as you left it but does nothing, so its memory can move to the SSD and stay there. Click it and it wakes.
 
-It never freezes the app in front, pinned windows, chat and mail apps, Terminal, Crate, LocalSend, iPhone Mirroring, or anything playing, downloading, using the processor or running a command. The list is in `Saver.swift`. While frozen, an app can't get messages or finish background work.
+It never freezes the app in front, pinned windows, Safari, chat and mail apps, Terminal, Crate, LocalSend, iPhone Mirroring, or anything playing, downloading, using the processor or running a command. The list is in `Saver.swift`. While frozen, an app can't get messages or finish background work.
 
 If Rice stops for any reason, a small guardian process wakes everything. Turn it off with **Freeze Idle Apps** in the menu.
 
@@ -65,7 +65,7 @@ Click a window with three fingers on the trackpad to close it. You can also midd
 
 ## The Dock's space
 
-macOS sometimes keeps the space of a hidden Dock reserved, so windows stop short of the edge. Rice notices and gives it back within a few seconds. If you keep the Dock visible, nothing changes.
+macOS sometimes keeps the space of a hidden Dock reserved, so windows stop short of the edge. Rice notices, gives it back within a few seconds and stretches the window in front to fill the gap. If you keep the Dock visible, nothing changes.
 
 ## Change it
 
