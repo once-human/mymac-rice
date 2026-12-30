@@ -20,7 +20,7 @@ import Carbon.HIToolbox
     let pins = Pins()
     static let ours: Int64 = 0x524F_4F4D     // marks key presses Rice makes itself
     var missionControl: () -> Bool = { false }, quit: (CGPoint) -> Void = { _ in }
-    private var refs: [EventHotKeyRef] = [], handler: EventHandlerRef?, tap: CFMachPort?, clicks: CFMachPort?, taken = false, last: (key: Key, at: Date)?
+    private var refs: [EventHotKeyRef] = [], handler: EventHandlerRef?, tap: CFMachPort?, clicks: CFMachPort?, press: CFMachPort?, watching = false, taken = false, last: (key: Key, at: Date)?
 
     func start() {
         guard handler == nil else { return }
@@ -39,11 +39,15 @@ import Carbon.HIToolbox
     /// Some apps switch off other apps' shortcuts while they're in front. Taking the keys here, before any app gets
     /// them, works everywhere. The registered shortcuts stay as a backup for when macOS hides typing, as in password boxes.
     private func listen() {
-        tap = listen(for: [.keyDown, .leftMouseDown, .leftMouseUp], .headInsertEventTap)
+        tap = listen(for: [.keyDown], .headInsertEventTap)
+        // Ordinary clicks never pass through Rice. This is switched on only while Mission Control is open.
+        press = listen(for: [.leftMouseDown, .leftMouseUp], .headInsertEventTap)
+        clicksMatter(false)
         // Last in line, so it also sees middle clicks that other apps make.
         clicks = listen(for: [.otherMouseDown], .tailAppendEventTap)
         Fingers.shared.start()
     }
+    func clicksMatter(_ on: Bool) { watching = on; if !on { taken = false }; if let press { CGEvent.tapEnable(tap: press, enable: on) } }
     private func listen(for types: [CGEventType], _ place: CGEventTapPlacement) -> CFMachPort? {
         let tap = CGEvent.tapCreate(tap: .cgSessionEventTap, place: place, options: .defaultTap, eventsOfInterest: types.reduce(0) { $0 | 1 << $1.rawValue }, callback: { _, type, event, me in
             let keys = Unmanaged<Keys>.fromOpaque(me!).takeUnretainedValue()
@@ -55,7 +59,7 @@ import Carbon.HIToolbox
         return tap
     }
     private func take(_ type: CGEventType, _ e: CGEvent) -> Bool {
-        if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput { for t in [tap, clicks] { if let t { CGEvent.tapEnable(tap: t, enable: true) } }; return false }
+        if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput { for t in [tap, clicks, watching ? press : nil] { if let t { CGEvent.tapEnable(tap: t, enable: true) } }; return false }
         if type == .leftMouseUp { defer { taken = false }; return taken }     // the other half of a click taken below
         if type == .leftMouseDown {
             taken = Fingers.shared.count == 3 && missionControl()

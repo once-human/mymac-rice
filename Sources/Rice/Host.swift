@@ -37,6 +37,7 @@ import AppKit
         saver.start(); serverMenu.start()
         dockSpace.busy = { [labels] in NSEvent.pressedMouseButtons != 0 || Glide.busy || labels.isShowing() }
         dockSpace.start()
+        labels.changed = { [keys, dockSpace] open in keys.clicksMatter(open); if !open { dockSpace.missionControlClosed() } }
     }
 
     @objc private func moved() {

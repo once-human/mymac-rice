@@ -24,6 +24,11 @@ import AppKit
         t.tolerance = 0.3; RunLoop.main.add(t, forMode: .common); timer = t
     }
 
+    /// The space usually gets stuck as Mission Control closes, so look right after that.
+    func missionControlClosed() {
+        for d in [0.5, 1.5] { DispatchQueue.main.asyncAfter(deadline: .now() + d) { [weak self] in self?.check(CACurrentMediaTime()) } }
+    }
+
     /// Acts only once the space has been stuck for over a second, and tries less often if that doesn't help.
     func check(_ now: Double) {
         let kept = reserved()

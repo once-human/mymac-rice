@@ -7,6 +7,9 @@ import AppKit
 /// filled in live from the bar on either side of the word, so its colour changes with the bar. The names never move:
 /// they step aside while the bar or its thumbnails slide, and fade in once those have stopped.
 @MainActor final class Labels: NSObject {
+    /// Told when Mission Control opens and when it has closed.
+    var changed: (Bool) -> Void = { _ in }
+    private var showing = false
     private var idle: Timer?, link: CADisplayLink?, manager: AXUIElement?, managerID: pid_t = 0
     private var changedAt = 0.0, frameCount = 0, bar: Bar?, rows: [Row] = [], wasLarge = false
     private struct Bar { var height: Double, spots: [(number: Int, x: Double, y: Double, size: CGSize)] }
@@ -39,7 +42,10 @@ import AppKit
 
     /// One very cheap question, about 60 times a second: is Mission Control open?
     private func wait() {
-        guard link == nil, isShowing(), let screen = NSScreen.screens.first else { return }
+        guard link == nil else { return }
+        let open = isShowing()
+        if open != showing { showing = open; changed(open) }
+        guard open, let screen = NSScreen.screens.first else { return }
         changedAt = CACurrentMediaTime(); frameCount = 0; wasLarge = false; bar = nil
         link = screen.displayLink(target: self, selector: #selector(tick)); link!.add(to: .main, forMode: .common)
         tick()
