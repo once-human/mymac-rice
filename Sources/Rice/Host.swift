@@ -3,7 +3,7 @@ import AppKit
 
 /// Shows the desktop's name in the menu bar, hangs its wallpaper and listens for the Mission Control key.
 @MainActor final class Host: NSObject, NSApplicationDelegate, NSMenuDelegate {
-    private let tap = SoloTap(), labels = Labels(), keys = Keys(), saver = Saver(), serverMenu = ServerMenu(), closer = Closer(), bar = BarSwipe()
+    private let tap = SoloTap(), labels = Labels(), keys = Keys(), saver = Saver(), serverMenu = ServerMenu(), closer = Closer(), bar = BarSwipe(), dockSpace = DockSpace()
     private var item: NSStatusItem!, room: Room?
 
     func applicationDidFinishLaunching(_ n: Notification) {
@@ -35,6 +35,8 @@ import AppKit
         keys.quit = { [closer] in closer.close(at: $0) }
         saver.pinned = { [keys] in keys.pins.apps }
         saver.start(); serverMenu.start()
+        dockSpace.busy = { [labels] in NSEvent.pressedMouseButtons != 0 || Glide.busy || labels.isShowing() }
+        dockSpace.start()
     }
 
     @objc private func moved() {

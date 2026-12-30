@@ -63,6 +63,10 @@ The small arrow in the menu bar lists every server you have running, with its pr
 
 Click a window with three fingers on the trackpad to close it. You can also middle click it, or point at it and press **Q**. Closing an app's last window quits the app. Apps can still ask about unsaved work.
 
+## The Dock's space
+
+macOS sometimes keeps the space of a hidden Dock reserved, so windows stop short of the edge. Rice notices and gives it back within a few seconds. If you keep the Dock visible, nothing changes.
+
 ## Change it
 
 To rename a desktop, edit `tools/name-wallpapers.swift` and `Sources/Rice/Rice.swift`. Then run `swift tools/name-wallpapers.swift` and `./build.sh`. You need Xcode and macOS 15 or later.
