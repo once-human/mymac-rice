@@ -10,7 +10,8 @@ import IOKit.pwr_mgt
     /// Freezing anything smaller gains nothing.
     static let smallest: UInt64 = 40 << 20
     /// These bring you messages, files or calls, or work quietly in the background. They are never frozen.
-    static let keep: Set<String> = ["com.apple.finder", "com.apple.mail", "com.apple.MobileSMS", "com.apple.FaceTime", "com.apple.mobilephone", "com.apple.iCal",
+    /// Safari's pages run outside Safari, so freezing it would stop only half of the browser.
+    static let keep: Set<String> = ["com.apple.finder", "com.apple.Safari", "com.apple.mail", "com.apple.MobileSMS", "com.apple.FaceTime", "com.apple.mobilephone", "com.apple.iCal",
         "net.whatsapp.WhatsApp", "ru.keepcoder.Telegram", "com.apple.Terminal", "com.vorssaint.utils", "local.oncehuman.rooms", "in.onkaryaglewad.DeskAgent",
         "local.oncehuman.crate", "org.localsend.localsendApp", "com.apple.ScreenContinuity", "com.apple.iphonesimulator"]
     static let shells: Set<String> = ["zsh", "bash", "fish", "sh"], workers: Set<String> = ["claude", "codex-exec", "xcodebuild", "swift-build", "ffmpeg", "java"]
