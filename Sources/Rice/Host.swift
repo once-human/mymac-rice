@@ -68,7 +68,7 @@ import AppKit
         add("Drag the Menu Bar to Switch Desktops", bar.on, #selector(toggleBar))
         add("Freeze Idle Apps", saver.on, #selector(toggleSaver))
         for (pid, f) in saver.frozen { let m = NSMenuItem(title: "Wake \(f.name)", action: #selector(wake), keyEquivalent: ""); m.tag = Int(pid); m.target = self; m.indentationLevel = 1; menu.addItem(m) }
-        add("Middle Click Closes in Mission Control", closer.on, #selector(toggleCloser))
+        add("Three-Finger Click Closes in Mission Control", closer.on, #selector(toggleCloser))
         add("Window Shortcuts", keys.on, #selector(toggleKeys))
         if !keys.pins.names.isEmpty { add("Unpin \(keys.pins.names.joined(separator: ", "))", nil, #selector(unpin)) }
         add("Open at Login", SMAppService.mainApp.status == .enabled, #selector(toggleLogin))

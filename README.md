@@ -61,7 +61,7 @@ The small arrow in the menu bar lists every server you have running, with its pr
 
 ## Closing from Mission Control
 
-Middle click a window to close it, or point at it and press **Q**. Closing an app's last window quits the app. Apps can still ask about unsaved work. A three-finger tap works too if another app, such as Vorssaint, turns it into a middle click.
+Click a window with three fingers on the trackpad to close it. You can also middle click it, or point at it and press **Q**. Closing an app's last window quits the app. Apps can still ask about unsaved work.
 
 ## Change it
 

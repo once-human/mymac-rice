@@ -20,7 +20,7 @@ import Carbon.HIToolbox
     let pins = Pins()
     static let ours: Int64 = 0x524F_4F4D     // marks key presses Rice makes itself
     var missionControl: () -> Bool = { false }, quit: (CGPoint) -> Void = { _ in }
-    private var refs: [EventHotKeyRef] = [], handler: EventHandlerRef?, tap: CFMachPort?, last: (key: Key, at: Date)?
+    private var refs: [EventHotKeyRef] = [], handler: EventHandlerRef?, tap: CFMachPort?, clicks: CFMachPort?, taken = false, last: (key: Key, at: Date)?
 
     func start() {
         guard handler == nil else { return }
@@ -39,16 +39,29 @@ import Carbon.HIToolbox
     /// Some apps switch off other apps' shortcuts while they're in front. Taking the keys here, before any app gets
     /// them, works everywhere. The registered shortcuts stay as a backup for when macOS hides typing, as in password boxes.
     private func listen() {
-        tap = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap, eventsOfInterest: 1 << CGEventType.keyDown.rawValue | 1 << CGEventType.otherMouseDown.rawValue, callback: { _, type, event, me in
+        tap = listen(for: [.keyDown, .leftMouseDown, .leftMouseUp], .headInsertEventTap)
+        // Last in line, so it also sees middle clicks that other apps make.
+        clicks = listen(for: [.otherMouseDown], .tailAppendEventTap)
+        Fingers.shared.start()
+    }
+    private func listen(for types: [CGEventType], _ place: CGEventTapPlacement) -> CFMachPort? {
+        let tap = CGEvent.tapCreate(tap: .cgSessionEventTap, place: place, options: .defaultTap, eventsOfInterest: types.reduce(0) { $0 | 1 << $1.rawValue }, callback: { _, type, event, me in
             let keys = Unmanaged<Keys>.fromOpaque(me!).takeUnretainedValue()
             let ours = MainActor.assumeIsolated { keys.take(type, event) }
             return ours ? nil : Unmanaged.passUnretained(event)
         }, userInfo: Unmanaged.passUnretained(self).toOpaque())
-        guard let tap else { NSLog("Rice: can't listen for keys"); return }
+        guard let tap else { NSLog("Rice: can't listen for keys or clicks"); return nil }
         CFRunLoopAddSource(CFRunLoopGetMain(), CFMachPortCreateRunLoopSource(nil, tap, 0), .commonModes)
+        return tap
     }
     private func take(_ type: CGEventType, _ e: CGEvent) -> Bool {
-        if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput { if let tap { CGEvent.tapEnable(tap: tap, enable: true) }; return false }
+        if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput { for t in [tap, clicks] { if let t { CGEvent.tapEnable(tap: t, enable: true) } }; return false }
+        if type == .leftMouseUp { defer { taken = false }; return taken }     // the other half of a click taken below
+        if type == .leftMouseDown {
+            taken = Fingers.shared.count == 3 && missionControl()
+            if taken { let p = e.location; DispatchQueue.main.async { self.quit(p) } }
+            return taken
+        }
         if type == .otherMouseDown {
             guard e.getIntegerValueField(.mouseEventButtonNumber) == 2, missionControl() else { return false }
             let p = e.location; DispatchQueue.main.async { self.quit(p) }

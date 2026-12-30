@@ -1,7 +1,6 @@
 import AppKit
 
-/// Closes windows from Mission Control: middle click one, or point at it and press Q. Vorssaint turns a three-finger tap
-/// into a middle click, so that works too.
+/// Closes windows from Mission Control: click one with three fingers, middle click it, or point at it and press Q.
 /// Closing an app's last window quits the app.
 @MainActor final class Closer {
     var on = UserDefaults.standard.object(forKey: "closer") as? Bool ?? true { didSet { UserDefaults.standard.set(on, forKey: "closer") } }
