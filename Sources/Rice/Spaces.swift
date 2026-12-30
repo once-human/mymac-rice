@@ -1,9 +1,10 @@
 import AppKit
 
-// macOS has no public way to ask which desktop you are on. These two calls only read.
+// macOS has no public way to ask which desktop you are on. These calls only read.
 @_silgen_name("CGSMainConnectionID") private func connection() -> Int32
 @_silgen_name("CGSGetActiveSpace") private func activeSpace(_ c: Int32) -> UInt64
 @_silgen_name("CGSCopyManagedDisplaySpaces") private func displaySpaces(_ c: Int32) -> CFArray?
+@_silgen_name("CGSCopySpacesForWindows") private func windowSpaces(_ c: Int32, _ mask: Int32, _ windows: CFArray) -> CFArray?
 
 enum Spaces {
     /// 1 for the first desktop, 2 for the second, and nil inside a full-screen app.
@@ -35,6 +36,15 @@ enum Spaces {
     static func forget() { lock.withLock { goal = nil } }
 
     static func id() -> UInt64? { activeSpace(connection()) }
+
+    /// The desktops a window is on. Usually one.
+    static func of(_ window: CGWindowID) -> Set<UInt64> {
+        Set((windowSpaces(connection(), 7, [NSNumber(value: window)] as CFArray) as? [NSNumber] ?? []).map(\.uint64Value))
+    }
+    /// The desktop each display is showing now.
+    static func showing() -> Set<UInt64> {
+        Set((displaySpaces(connection()) as? [[String: Any]] ?? []).compactMap { (($0["Current Space"] as? [String: Any])?["id64"] as? NSNumber)?.uint64Value })
+    }
 
     /// How many places to move, and which way, to get from here to a desktop.
     static func steps(to desktop: Int) -> Int? {

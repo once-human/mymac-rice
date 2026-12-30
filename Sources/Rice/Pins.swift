@@ -3,6 +3,7 @@ import ScreenCaptureKit
 
 /// Keeps a window in view. macOS won't let one app hold another app's window in front, so while you're in another app
 /// this shows a live picture of the pinned window, on top and in the same place. Click it and you're in the real window.
+/// The picture stays on the window's own desktop.
 @MainActor final class Pins {
     private var all: [Pin] = [], timer: Timer?, monitor: Any?, observers: [Any] = []
     var changed: () -> Void = {}
@@ -58,6 +59,8 @@ import ScreenCaptureKit
     var pid: pid_t { app.processIdentifier }
     private let window: Window, app: NSRunningApplication, panel: NSPanel, picture = Picture()
     private var stream: SCStream!, size = CGSize.zero, opening = false, dead = false
+    private var home: Set<UInt64> = []     // the desktop the window is on, or was on before it was minimised
+    private var here: Set<UInt64> { home.intersection(Spaces.showing()) }
 
     init?(window: Window, id: CGWindowID, app: NSRunningApplication, name: String) async {
         self.window = window; self.id = id; self.app = app; self.name = name
@@ -68,7 +71,7 @@ import ScreenCaptureKit
         stream = SCStream(filter: SCContentFilter(desktopIndependentWindow: found), configuration: Self.config(size), delegate: self)
         guard (try? stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: .main)) != nil, (try? await stream.startCapture()) != nil else { return nil }
         panel.level = .floating; panel.isOpaque = false; panel.backgroundColor = .clear; panel.hasShadow = true; panel.hidesOnDeactivate = false
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+        panel.collectionBehavior = [.fullScreenAuxiliary, .stationary, .ignoresCycle]
         panel.contentView = picture; picture.open = { [weak self] in self?.enter($0) }
     }
 
@@ -92,12 +95,19 @@ import ScreenCaptureKit
             if f.size != size { size = f.size; let s = stream; Task { try? await s?.updateConfiguration(Self.config(f.size)) } }
         }
         if opening { return true }
+        let on = Spaces.of(id); if !on.isEmpty { home = on }
+        // A panel opens on the desktop you're looking at and stays there, so if the window has moved, take it down first.
+        if panel.isVisible {
+            let at = Spaces.of(CGWindowID(panel.windowNumber))
+            if !at.isEmpty, at.isDisjoint(with: here.isEmpty ? home : here) { panel.orderOut(nil) }
+        }
+        if here.isEmpty { return true }     // you're on another desktop
         if front == app.processIdentifier { panel.orderOut(nil) } else { show() }
         return true
     }
     private func show() { if !panel.isVisible { panel.orderFrontRegardless() } }
 
-    func clicked(_ at: NSPoint) { if !opening, !panel.isVisible, !panel.frame.contains(at) { _ = follow(app.processIdentifier); show() } }
+    func clicked(_ at: NSPoint) { if !opening, !panel.isVisible, !here.isEmpty, !panel.frame.contains(at) { _ = follow(app.processIdentifier); show() } }
 
     /// Into the real window. The picture stays up until that window is really in front.
     private func enter(_ at: NSPoint) {

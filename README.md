@@ -27,7 +27,7 @@ These work in every app. Turn them off with **Window Shortcuts** in the menu.
 
 To do this, Rice checks each key press against this list. It never saves or sends any.
 
-macOS doesn't let an app hold another app's window on top. While you're in another app, Rice shows a live picture of the pinned window in the same place. Click it to get the real window. Pinning needs the Screen Recording permission.
+macOS doesn't let an app hold another app's window on top. While you're in another app, Rice shows a live picture of the pinned window in the same place. Click it to get the real window. The picture stays on the desktop where the window is. Pinning needs the Screen Recording permission.
 
 ## Speed
 
