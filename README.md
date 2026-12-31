@@ -49,7 +49,7 @@ Press on empty space in the menu bar and drag, as in GNOME: left for the next de
 
 ## Freezing idle apps
 
-Rice freezes any app you haven't used for 20 minutes. When macOS says memory is tight that becomes 10, and 5 when it is critical. A frozen app stays open as you left it but does nothing, so its memory can move to the SSD and stay there. Click it and it wakes.
+Rice freezes any app you haven't used for 20 minutes. When macOS says memory is tight that becomes 10, and 5 when it is critical. A frozen app stays open as you left it but does nothing, so its memory can move to the SSD and stay there. Click it and it wakes. Everything also wakes while the display is off, because Chrome can come back blank if it misses the display turning on.
 
 It never freezes the app in front, pinned windows, Safari, chat and mail apps, Terminal, Crate, LocalSend, iPhone Mirroring, or anything playing, downloading, using the processor or running a command. The list is in `Saver.swift`. While frozen, an app can't get messages or finish background work.
 

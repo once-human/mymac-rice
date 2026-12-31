@@ -33,8 +33,9 @@ import IOKit.pwr_mgt
                 MainActor.assumeIsolated { self?.used[pid] = .now; self?.wake(pid) }
             }
         }
-        // Everything has to be awake to sleep, log out or shut down cleanly.
-        for n in [NSWorkspace.willPowerOffNotification, NSWorkspace.willSleepNotification, NSWorkspace.sessionDidResignActiveNotification] {
+        // Everything has to be awake to sleep, log out or shut down cleanly. The same goes for the display turning off:
+        // Chrome stops drawing then, and stays blank if it was frozen and never heard the display come back on.
+        for n in [NSWorkspace.willPowerOffNotification, NSWorkspace.willSleepNotification, NSWorkspace.screensDidSleepNotification, NSWorkspace.sessionDidResignActiveNotification] {
             center.addObserver(forName: n, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.wakeAll() } }
         }
         // A click on a frozen window wakes the app before macOS brings it forward. A click on the Dock could be for any app.
@@ -48,12 +49,14 @@ import IOKit.pwr_mgt
         frozen[pid] = (v.app.localizedName ?? "App", v.size, family); guardian.tell(frozen.values.flatMap(\.family))
         family.forEach { kill($0, SIGSTOP) }
     }
-    func wake(_ pid: pid_t) {
+    func wake(_ pid: pid_t) { thaw(pid); used[pid] = .now }
+    /// You didn't go back to these, so they still count as unused and can freeze again soon.
+    func wakeAll() { frozen.keys.forEach(thaw) }
+    private func thaw(_ pid: pid_t) {
         guard let f = frozen.removeValue(forKey: pid) else { return }
         f.family.reversed().forEach { kill($0, SIGCONT) }
-        used[pid] = .now; cpu[pid] = nil; guardian.tell(frozen.values.flatMap(\.family))
+        cpu[pid] = nil; guardian.tell(frozen.values.flatMap(\.family))
     }
-    func wakeAll() { frozen.keys.forEach(wake) }
 
     private func clicked() {
         guard !frozen.isEmpty else { return }
@@ -71,7 +74,7 @@ import IOKit.pwr_mgt
     struct Verdict { let app: NSRunningApplication, size: UInt64, stays: String? }
 
     func check() {
-        guard on else { return }
+        guard on, CGDisplayIsAsleep(CGMainDisplayID()) == 0 else { return }
         let ready = verdicts(idle: Self.idle)      // also keeps the processor readings fresh
         for (pid, _) in frozen where kill(pid, 0) != 0 { frozen[pid] = nil }
         ready.filter { $0.stays == nil }.forEach(freeze)
